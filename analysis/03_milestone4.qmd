@@ -1,0 +1,86 @@
+---
+title: "What Makes a Song Popular? First Analysis"
+subtitle: "PBA Fall 2026 · Group 13 · Milestone 4"
+format: pdf
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+library(tidyverse)
+library(sandwich)   # robust standard errors
+library(knitr)      # kable() for the table
+
+# Finds the data whether this file is in the repo (analysis/ + data/) or in the main project folder
+data_file <- c("../data/spotify_tracks_clean.csv", "spotify_clean.csv", "data/spotify_tracks_clean.csv")
+data_file <- data_file[file.exists(data_file)][1]
+
+songs <- read_csv(data_file) |>
+  mutate(dance10 = danceability * 10)    # coefficient = effect of +0.1 danceability
+
+songs_nz <- songs |> filter(popularity > 0)
+
+m1 <- lm(popularity ~ dance10, data = songs)
+m2 <- lm(popularity ~ dance10 + factor(track_genre), data = songs)
+m3 <- lm(popularity ~ dance10 + factor(track_genre), data = songs_nz)
+
+est <- function(m) coef(m)["dance10"]
+se  <- function(m) sqrt(diag(vcovHC(m, type = "HC1")))["dance10"]
+```
+
+```{r bootstrap}
+#| cache: true
+# 95% bootstrap CI (500 resamples of songs). To keep it fast, we demean
+# danceability and popularity within genre, which gives the same slope
+# as a regression with genre dummies.
+set.seed(13)
+B <- 500
+
+boot1 <- replicate(B, {
+  d <- songs[sample(nrow(songs), replace = TRUE), ]
+  coef(lm(popularity ~ dance10, data = d))["dance10"]
+})
+
+boot2 <- replicate(B, {
+  d <- songs[sample(nrow(songs), replace = TRUE), ]
+  x <- d$dance10    - ave(d$dance10,    d$track_genre)
+  y <- d$popularity - ave(d$popularity, d$track_genre)
+  sum(x * y) / sum(x * x)
+})
+
+ci1 <- quantile(boot1, c(0.025, 0.975))
+ci2 <- quantile(boot2, c(0.025, 0.975))
+```
+
+## Table 1. Danceability and popularity
+
+```{r table}
+fmt  <- function(m) sprintf("%.2f (%.2f)", est(m), se(m))
+fmtc <- function(ci) sprintf("[%.2f, %.2f]", ci[1], ci[2])
+
+tab <- tibble(
+  ` ` = c("Danceability (+0.1)", "Genre fixed effects", "R-squared",
+          "N (songs)", "Bootstrap 95% CI"),
+  `(1) All songs` = c(fmt(m1), "No",
+                      sprintf("%.3f", summary(m1)$r.squared),
+                      format(nobs(m1), big.mark = ","), fmtc(ci1)),
+  `(2) + Genre` = c(fmt(m2), "Yes",
+                    sprintf("%.3f", summary(m2)$r.squared),
+                    format(nobs(m2), big.mark = ","), fmtc(ci2)),
+  `(3) + Genre, no pop. 0` = c(fmt(m3), "Yes",
+                               sprintf("%.3f", summary(m3)$r.squared),
+                               format(nobs(m3), big.mark = ","), "not computed")
+)
+
+kable(tab, align = "lccc")
+```
+
+*Notes.* The outcome is Spotify popularity (0-100). Cells show the coefficient on danceability (per +0.1) with robust standard errors in parentheses. One row of the data is one unique song (identified by `track_id`) in the Spotify Tracks Dataset; each song is assigned the first genre it was listed under. Columns 1 and 2 use all `r format(nobs(m1), big.mark = ",")` songs; column 3 drops the `r format(nobs(m1) - nobs(m3), big.mark = ",")` songs with popularity exactly 0. Bootstrap intervals use 500 resamples of songs.
+
+## Interpretation
+
+Our headline result is the association between a song's danceability and its Spotify popularity. Across all `r format(nobs(m1), big.mark = ",")` songs, a song that is 0.1 higher in danceability has about `r sprintf("%.2f", est(m1))` points higher popularity (95% bootstrap CI `r sprintf("%.2f", ci1[1])` to `r sprintf("%.2f", ci1[2])`). Danceability ranges from 0 to 1 with a standard deviation of `r sprintf("%.2f", sd(songs$danceability))`, so a one-standard-deviation difference corresponds to only about `r sprintf("%.1f", est(m1) * sd(songs$danceability) * 10)` popularity points, and danceability alone explains less than 1% of the variation in popularity. Once we compare songs within the same genre, the estimate drops to `r sprintf("%.2f", est(m2))` points per +0.1 (CI `r sprintf("%.2f", ci2[1])` to `r sprintf("%.2f", ci2[2])`), so part of the raw pattern comes from genres that are both more danceable and more popular. The estimate barely changes (`r sprintf("%.2f", est(m3))`) when we drop songs with popularity exactly 0, so those songs do not drive the result. Genre explains far more than danceability does: adding it raises R-squared from `r sprintf("%.3f", summary(m1)$r.squared)` to `r sprintf("%.2f", summary(m2)$r.squared)`.
+
+This is interesting because danceability is widely assumed to drive hits, yet the relationship is small and shrinks once genre is accounted for. Our question is descriptive, so we do not claim that raising a song's danceability would make it more popular; the comparison is between different songs, not a change in any one song. Next, we plan to test whether the slope differs by genre (a danceability × genre interaction), as Figure 2 of our last milestone suggests, and to check the curved shape we saw in Figure 1 with a quadratic term.
