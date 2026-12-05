@@ -24,13 +24,15 @@ data/spotify_tracks_clean.csv      cleaned data, one row per song (81,344 songs)
 data/codebook.md                   variable table (name, meaning, unit)
 analysis/01_data_check.qmd         data check + first pass of Step 1 and Step 2
 analysis/02_milestone3_figures.qmd Milestone 3: two figures + write-up (renders to PDF)
+analysis/03_milestone4.qmd         Milestone 4: regression table + write-up (renders to PDF)
+analysis/03_milestone4_analysis.R  Milestone 4 models as a plain R script
 figures/                           saved figures (PNG)
 proposal/                          Milestone 2 proposal (English) and team plan (English/Chinese)
 ```
 
 To reproduce: open the project in RStudio, run `R/01_get_data.R` (or skip it:
 the cleaned file is already in `data/`), then render the files in `analysis/`.
-Packages: `tidyverse`, `here`.
+Packages: `tidyverse`, `here`, `sandwich`, `knitr` (and `modelsummary` for `analysis/03_milestone4_analysis.R`).
 
 ## How to Contribute (for team members)
 
