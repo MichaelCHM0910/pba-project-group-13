@@ -27,6 +27,7 @@ analysis/02_milestone3_figures.qmd Milestone 3: two figures + write-up (renders 
 analysis/03_milestone4.qmd         Milestone 4: regression table + write-up (renders to PDF)
 analysis/03_milestone4_analysis.R  Milestone 4 models as a plain R script
 analysis/04_extensions.R           quadratic term, danceability x genre interaction, robustness check, Figure 3
+analysis/05_audio_controls.R       danceability with all audio features as controls, Figure 4
 
 figures/                           saved figures (PNG)
 proposal/                          Milestone 2 proposal (English) and team plan (English/Chinese)
