@@ -38,7 +38,9 @@ tracks <- tracks_unique |>
   distinct(track_name, artists, .keep_all = TRUE) |>
   mutate(duration_min = duration_ms / 60000) |>
   select(track_id, track_name, artists, album_name, popularity, danceability,
-         track_genre, energy, loudness, valence, tempo, duration_min, explicit) |>
+         track_genre, energy, loudness, valence, tempo, duration_min, explicit,
+         speechiness, acousticness, instrumentalness, liveness,
+         key, mode, time_signature) |>
   arrange(track_genre, desc(popularity))
 
 nrow(tracks)        # unique songs after removing duplicate versions

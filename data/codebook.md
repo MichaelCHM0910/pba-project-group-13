@@ -29,4 +29,11 @@ has 114,000 rows, cleaned in two steps by `R/01_get_data.R`:
 | `tempo` | Estimated tempo | beats per minute (BPM) |
 | `duration_min` | Track length | minutes |
 | `explicit` | Track has explicit lyrics | TRUE / FALSE |
+| `speechiness` | Presence of spoken words | 0–1 |
+| `acousticness` | Confidence that the track is acoustic | 0–1 |
+| `instrumentalness` | Likelihood that the track has no vocals | 0–1 |
+| `liveness` | Likelihood that the track was recorded with a live audience | 0–1 |
+| `key` | Musical key (pitch class) | 0–11 (0 = C, 1 = C♯/D♭, …) |
+| `mode` | Major or minor | 1 = major, 0 = minor |
+| `time_signature` | Estimated beats per bar | 0, 1, 3, 4, 5 |
 | `track_id`, `track_name`, `artists`, `album_name` | Identifiers (the kept version) | text |
