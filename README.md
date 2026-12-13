@@ -26,6 +26,8 @@ analysis/01_data_check.qmd         data check + first pass of Step 1 and Step 2
 analysis/02_milestone3_figures.qmd Milestone 3: two figures + write-up (renders to PDF)
 analysis/03_milestone4.qmd         Milestone 4: regression table + write-up (renders to PDF)
 analysis/03_milestone4_analysis.R  Milestone 4 models as a plain R script
+analysis/04_extensions.R           quadratic term, danceability x genre interaction, robustness check, Figure 3
+
 figures/                           saved figures (PNG)
 proposal/                          Milestone 2 proposal (English) and team plan (English/Chinese)
 ```
