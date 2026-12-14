@@ -20,14 +20,13 @@ if (!file.exists(raw_path)) {
 }
 
 tracks_raw <- read_csv(raw_path, show_col_types = FALSE)
-nrow(tracks_raw)    # 114,000 rows: 1,000 tracks for each of 114 genres
-
+message("Raw rows: ", nrow(tracks_raw))  # 114,000 rows: 1,000 tracks for each of 114 genres
 # 2. Clean ---------------------------------------------------------------------
 # (a) The same track_id can be listed under several genres, so keep it once,
 #     under the first genre it appears with.
 tracks_unique <- tracks_raw |>
   distinct(track_id, .keep_all = TRUE)
-nrow(tracks_unique) # 89,741 unique track_ids
+message("Unique track_ids: ", nrow(tracks_unique))  # 89,741
 
 # (b) The same song (same title and artists) often appears again on
 #     compilation albums (e.g. "Halloween Party 2022") under a different
@@ -43,8 +42,7 @@ tracks <- tracks_unique |>
          speechiness, acousticness, instrumentalness, liveness,
          key, mode, time_signature) |>
   arrange(track_genre, desc(popularity))
-
-nrow(tracks)        # unique songs after removing duplicate versions
+message("Unique songs: ", nrow(tracks))  # unique songs after removing duplicate versions
 
 # 3. Save the cleaned file -----------------------------------------------------
 write_csv(tracks, "data/spotify_tracks_clean.csv")
