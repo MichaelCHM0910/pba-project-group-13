@@ -13,6 +13,7 @@ raw_url  <- "https://huggingface.co/datasets/maharshipandya/spotify-tracks-datas
 raw_path <- "data/raw/spotify_tracks.csv"
 
 # 1. Download the raw file once (data/raw/ is git-ignored) -------------------
+options(timeout = 300)  # allow up to 5 minutes for the download
 dir.create("data/raw", recursive = TRUE, showWarnings = FALSE)
 if (!file.exists(raw_path)) {
   download.file(raw_url, raw_path, mode = "wb")
