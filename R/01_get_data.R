@@ -1,6 +1,7 @@
 # 01_get_data.R
 # Download the Spotify Tracks Dataset and save a cleaned, one-row-per-song file.
-# Run from the project root (open the RStudio project first).
+# Paths are built with here(), so it works from any working directory
+# (and when another file source()s it, e.g. the final report).
 #
 # Source: "Spotify Tracks Dataset" by Maharshi Pandya, collected from the Spotify Web API.
 #   Kaggle:       https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset
@@ -8,19 +9,23 @@
 # Codebook: data/codebook.md
 
 library(tidyverse)
+library(here)
 
 raw_url  <- "https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset/resolve/main/dataset.csv"
-raw_path <- "data/raw/spotify_tracks.csv"
+raw_path <- here("data", "raw", "spotify_tracks.csv")
 
 # 1. Download the raw file once (data/raw/ is git-ignored) -------------------
-options(timeout = 300)  # allow up to 5 minutes for the download
-dir.create("data/raw", recursive = TRUE, showWarnings = FALSE)
+dir.create(here("data", "raw"), recursive = TRUE, showWarnings = FALSE)
 if (!file.exists(raw_path)) {
+  old <- options(timeout = max(300, getOption("timeout")))  # allow up to 5 minutes
   download.file(raw_url, raw_path, mode = "wb")
+  options(old)                                             # restore the setting
 }
 
-tracks_raw <- read_csv(raw_path, show_col_types = FALSE)
+tracks_raw <- read_csv(raw_path, show_col_types = FALSE,
+                       name_repair = "unique_quiet")  # first column is an unnamed row index
 message("Raw rows: ", nrow(tracks_raw))  # 114,000 rows: 1,000 tracks for each of 114 genres
+
 # 2. Clean ---------------------------------------------------------------------
 # (a) The same track_id can be listed under several genres, so keep it once,
 #     under the first genre it appears with.
@@ -45,4 +50,4 @@ tracks <- tracks_unique |>
 message("Unique songs: ", nrow(tracks))  # unique songs after removing duplicate versions
 
 # 3. Save the cleaned file -----------------------------------------------------
-write_csv(tracks, "data/spotify_tracks_clean.csv")
+write_csv(tracks, here("data", "spotify_tracks_clean.csv"))
