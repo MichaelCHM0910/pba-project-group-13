@@ -48,7 +48,7 @@ slope_within <- function(d) {                  # 曲風內去平均 = 加曲風�
 }
 set.seed(13)
 boot <- replicate(100, slope_within(songs[sample(nrow(songs), replace = TRUE), ]))
-quantile(boot, c(0.025, 0.975))                # 約 [0.25, 0.41]
+quantile(boot, c(0.025, 0.975))                # 約 [0.25, 0.40]
 
 # ---- 5. 曲風之間斜率不同 ---------------------------------------------------------
 for (g in c("classical", "pop", "hip-hop")) {

@@ -15,6 +15,15 @@ format:
     include-in-header:
       text: |
         \usepackage{xurl}
+  html:
+    embed-resources: true
+    toc: true
+    toc-location: left
+    number-sections: true
+    theme: flatly
+    fig-width: 8
+    fig-height: 5
+    mainfont: "Segoe UI, Helvetica, Arial, Microsoft JhengHei, sans-serif"
 execute:
   echo: false
   warning: false
@@ -131,6 +140,35 @@ m_artist_full <- feols(as.formula(paste("popularity ~ dance10 +", six, "+", rest
                                         "| artists + track_genre")),
                        data = songs, cluster = ~artists, notes = FALSE)
 artist_counts <- songs |> filter(!is.na(artists)) |> count(artists)
+
+# Other outcomes (all within genre)
+songs <- songs |>
+  mutate(hit50 = 100 * (popularity >= 50),   # in percentage points
+         hit70 = 100 * (popularity >= 70)) |>
+  group_by(track_genre) |>
+  mutate(pop_pct = 100 * percent_rank(popularity)) |>   # rank within genre, 0-100
+  ungroup()
+m_hit50 <- lm(hit50 ~ dance10 + factor(track_genre), data = songs)
+m_hit70 <- lm(hit70 ~ dance10 + factor(track_genre), data = songs)
+m_pct   <- lm(pop_pct ~ dance10 + factor(track_genre), data = songs)
+
+# Diagnostics
+# (1) Influential songs: drop songs whose DFBETA for danceability is above
+#     2 / sqrt(N), i.e. songs that move the danceability estimate the most
+dfb    <- dfbetas(m2)[, "dance10"]
+keep   <- abs(dfb) <= 2 / sqrt(nrow(songs))
+m_infl <- lm(popularity ~ dance10 + factor(track_genre), data = songs[keep, ])
+# (2) Multicollinearity: VIF of each audio feature, computed within genre
+vif_vars <- c("danceability", "energy", "valence", "loudness", "tempo", "duration_min",
+              "speechiness", "acousticness", "instrumentalness", "liveness")
+X_within <- songs |>
+  group_by(track_genre) |>
+  mutate(across(all_of(vif_vars), ~ .x - mean(.x))) |>
+  ungroup()
+vif <- sapply(vif_vars, function(v)
+  1 / (1 - summary(lm(reformulate(setdiff(vif_vars, v), v), data = X_within))$r.squared))
+# (3) Residuals of the headline model
+res2 <- resid(m2)
 ```
 
 \begin{center}
@@ -279,8 +317,10 @@ same artist are not independent. For the headline table we also report a 95%
 percentile bootstrap interval from `r B` resamples of songs. Follow-up analyses
 check the shape of the relationship (a quadratic term and danceability groups),
 whether the slope differs by genre (an interaction between danceability and
-genre), and whether the result holds after controlling for all other audio
-features.
+genre), whether the result holds after controlling for all other audio
+features, whether it holds for other measures of success (becoming a hit, and a
+song's rank within its genre), and whether it depends on a few influential
+songs.
 
 **What our comparison can and cannot show.** Even within genre and artist, more
 danceable songs may differ in other ways we do not observe (for example, how
@@ -404,6 +444,13 @@ at the right end of the red curve comes from the shape of a quadratic model, not
 from the data.
 
 ## The slope differs across genres
+
+We expected the slope to differ across genres, because listeners want
+different things from different kinds of music. In party genres such as dance
+or hip-hop, a strong beat is the norm, so being even more danceable may not set
+a song apart. In calmer genres such as classical or sleep music, a stronger
+rhythm could help a piece stand out, or it could work against what listeners
+come for.
 
 ```{r}
 #| label: fig-genre
@@ -540,13 +587,81 @@ their separate coefficients should be read with care. Explicit songs are
 popular. Every feature is associated with at most about one popularity point per
 standard deviation, small on a 0–100 scale.
 
+## Other outcomes and model diagnostics
+
+Spotify's popularity score is only one way to measure success. A label may care
+more about whether a song becomes a hit than about a few points on a 0–100
+scale, and popularity scores are not comparable across genres (a score of 40
+may be high in one genre and low in another). We therefore re-estimate the
+within-genre model with three other outcomes, and then check whether the
+headline estimate depends on a few unusual songs.
+
+```{r}
+#| label: tbl-outcomes
+#| tbl-cap: "Other outcomes and diagnostics. Each row is a within-genre regression (genre fixed effects); the estimate is the difference for +0.1 danceability. HC2 robust standard errors in parentheses; 95% CI = estimate ± 1.96 SE."
+row_out <- function(label, m, unit, y) {
+  e <- est(m); s <- se2(m)
+  tibble(Outcome = label, Unit = unit,
+         Estimate = sprintf("%.2f (%.2f)", e, s),
+         `95% CI` = sprintf("[%.2f, %.2f]", e - 1.96 * s, e + 1.96 * s),
+         `Mean of outcome` = sprintf("%.1f", mean(y)), N = comma(nobs(m)))
+}
+bind_rows(
+  row_out("(a) Popularity, headline", m2, "points (0-100)", songs$popularity),
+  row_out("(f) Hit: popularity 50 or more", m_hit50, "percentage points", songs$hit50),
+  row_out("(g) Big hit: popularity 70 or more", m_hit70, "percentage points", songs$hit70),
+  row_out("(h) Percentile rank within genre", m_pct, "percentiles (0-100)", songs$pop_pct),
+  row_out("(i) Popularity, without influential songs", m_infl, "points (0-100)",
+          songs$popularity[keep])
+) |>
+  kable(align = "llcccr")
+```
+
+*Notes.* Rows (f) and (g) are linear probability models: the outcome is 100 if
+the song reaches the cutoff and 0 otherwise, so the estimate is in percentage
+points. Row (i) drops the `r comma(sum(!keep))` songs whose DFBETA for
+danceability is larger than $2/\sqrt{N}$, the songs that move the danceability
+estimate the most.
+
+**Other outcomes.** The result holds for all three. `r pct(mean(songs$hit50 > 0))`
+of songs have a popularity of 50 or more; a song that is 0.1 more danceable is
+`r f2(est(m_hit50))` percentage points more likely to be one of them (row f),
+and `r f2(est(m_hit70))` percentage points more likely to reach 70, which only
+`r pct(mean(songs$hit70 > 0), 1)` of songs do (row g). Measured as a song's rank
+within its own genre, +0.1 danceability goes with `r f2(est(m_pct))` percentiles
+higher (row h). All three are clearly above zero, and all three are small: the
+`r f2(est(m_hit50))`-point difference in the chance of a hit is about
+`r pct(est(m_hit50) / mean(songs$hit50), 1)` of the average chance. So the
+conclusion does not depend on how popularity is measured.
+
+**Influential songs.** A regression line can be pulled by a few extreme songs,
+for example a very danceable song with popularity 0. Without the songs that move
+the danceability estimate the most (row i), the estimate is
+`r f2(est(m_infl))`, close to the headline `r f2(est(m2))`.
+
+**Multicollinearity.** When danceability and the other audio features are in
+the same model (@tbl-robust, rows b–c), strong correlations between them could
+make the estimates unstable. The variance inflation factors (VIF), computed
+within genre, are all below `r ceiling(max(vif))`: the largest is
+`r sprintf("%.1f", max(vif))` (`r names(which.max(vif))`) and danceability's is
+`r sprintf("%.1f", vif[["danceability"]])`. A common rule of thumb treats values
+above 5 or 10 as a problem, so multicollinearity does not drive our results.
+
+**Residuals.** The residuals of the headline model are not normally
+distributed: popularity is bounded between 0 and 100, and
+`r pct(mean(songs$popularity == 0), 1)` of songs have a popularity of exactly 0.
+With `r comma(nrow(songs))` songs this does not bias the estimate, but it is the
+reason we use robust (HC2) standard errors throughout, and why @tbl-main also
+reports the model without popularity-0 songs.
+
 # Discussion
 
 **What we found.** More danceable songs are more popular on Spotify, but the
 difference is small, most of the raw pattern is explained by genre, and the
 association levels off above a danceability of about 0.5–0.6. The within-genre
 estimate (`r f2(est(m2))` points per +0.1) barely changes when we control for
-every other audio feature or compare songs by the same artist, so it is not
+every other audio feature, compare songs by the same artist, measure success as
+becoming a hit, or drop the most influential songs, so it is not
 simply a stand-in for loudness, energy or artist fame. The slope differs across
 genres and is negative in some of the most danceable genres. Overall, these
 results agree with Interiano et al. (2018), who found that successful songs are

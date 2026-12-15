@@ -1,5 +1,6 @@
 # Group 13 - 海報用的大字版圖（存到 presentation/poster_figures/）
-# 和報告的圖是同一套計算，只是字放大、標題簡化，印成 A1/A0 時 1-2 公尺外看得清楚。
+# 和報告的圖是同一套計算，只是字放大；尺寸配合 A1 直式海報（主圖滿版、其他半欄），
+# 圖內不放標題（海報上的區塊標題就是圖的重點）。
 library(tidyverse)
 library(here)
 library(sandwich)
@@ -20,8 +21,7 @@ save <- function(p, name, w = 11, h = 6.5) ggsave(file.path(out, name), p, width
 pA <- ggplot(songs, aes(danceability, popularity)) +
   geom_point(alpha = 0.04, size = 0.7) +
   geom_smooth(method = "gam", formula = y ~ s(x, bs = "cs"), colour = "red", linewidth = 2) +
-  labs(title = "81,344 songs: a weak relationship",
-       x = "Danceability (0-1)", y = "Popularity (0-100)",
+  labs(x = "Danceability (0-1)", y = "Popularity (0-100)",
        caption = "One point per song. Red line = smooth trend.")
 save(pA, "A_overall.png")
 
@@ -47,11 +47,10 @@ pB <- ggplot(ladder, aes(comparison, estimate, fill = headline)) +
   geom_text(aes(label = sprintf("%.2f", estimate), y = estimate + 1.96 * se + 0.07),
             size = 9, fontface = "bold") +
   scale_fill_manual(values = c(`TRUE` = "#d7301f", `FALSE` = "grey60")) +
-  labs(title = "Most of the raw gap comes from genre",
-       x = NULL, y = "Popularity points\nper +0.1 danceability",
+  labs(x = NULL, y = "Popularity points\nper +0.1 danceability",
        caption = "Bars = OLS estimates with 95% CI (HC2; clustered by artist for the last bar).") +
   theme(panel.grid.major.x = element_blank())
-save(pB, "B_estimates.png")
+save(pB, "B_estimates.png", w = 13, h = 5.2)
 
 # ---- C. 趨緩：分組點 + 平方項曲線 -------------------------------------------
 quad_terms <- c("dance10", "I(dance10^2)")
@@ -77,12 +76,11 @@ pC <- ggplot(curve_df, aes(danceability, fit)) +
   geom_line(colour = "red", linewidth = 1.8) +
   geom_pointrange(data = bin_df, aes(ymin = fit - 1.96 * se, ymax = fit + 1.96 * se),
                   size = 0.9, linewidth = 1.2) +
-  annotate("text", x = 0.02, y = 36.6, hjust = 0, label = "Rises up to ~0.5-0.6,\nthen levels off", size = 8) +
+  annotate("text", x = 0.02, y = 36.7, hjust = 0, label = "Rises up to ~0.5-0.6,\nthen levels off", size = 7.5) +
   scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
-  labs(title = "Popularity rises, then levels off",
-       x = "Danceability (0-1)", y = "Popularity\n(adjusted for genre)",
+  labs(x = "Danceability (0-1)", y = "Popularity\n(adjusted for genre)",
        caption = "Points = groups of songs; red line = quadratic model; 95% CI. Y-axis zoomed in.")
-save(pC, "C_levels_off.png")
+save(pC, "C_levels_off.png", w = 10, h = 4.6)
 
 # ---- D. 各曲風斜率 ----------------------------------------------------------
 genre_slopes <- songs |>
@@ -94,7 +92,7 @@ genre_slopes <- songs |>
          sign = case_when(ci_low > 0 ~ "Positive (29)", ci_high < 0 ~ "Negative (17)",
                           TRUE ~ "Unclear (67)"),
          rank = rank(estimate, ties.method = "first"))
-show_labels <- c("classical", "hip-hop", "pop", "dance", "rock", "latin", "sleep", "k-pop")
+show_labels <- c("classical", "hip-hop", "pop", "dance", "sleep")
 pD <- ggplot(genre_slopes, aes(rank, estimate, colour = sign)) +
   geom_hline(yintercept = 0, colour = "grey40") +
   geom_pointrange(aes(ymin = ci_low, ymax = ci_high), size = 0.3, linewidth = 0.7) +
@@ -103,11 +101,10 @@ pD <- ggplot(genre_slopes, aes(rank, estimate, colour = sign)) +
                             min.segment.length = 0, box.padding = 0.8, max.overlaps = Inf, seed = 13) +
   scale_colour_manual(values = c("Positive (29)" = "#1b7837", "Negative (17)" = "#c51b7d",
                                  "Unclear (67)" = "grey65")) +
-  labs(title = "The slope differs across 113 genres",
-       x = "Genres, ordered by slope", y = "Popularity points\nper +0.1 danceability", colour = NULL,
+  labs(x = "Genres, ordered by slope", y = "Popularity points\nper +0.1 danceability", colour = NULL,
        caption = "One regression per genre; 95% CI (HC2).") +
   theme(legend.position = "top", axis.text.x = element_blank(),
         panel.grid.major.x = element_blank(), panel.grid.minor.x = element_blank())
-save(pD, "D_genre_slopes.png", w = 13, h = 7)
+save(pD, "D_genre_slopes.png", w = 10, h = 4.6)
 
 message("Saved poster figures to ", out)

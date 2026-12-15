@@ -15,7 +15,7 @@ PBA Fall 2026 Final Project - **Group 13**
 **What makes a song popular?** Is a song's danceability associated with its
 popularity on Spotify, and does the association hold among songs of the same genre?
 
-**Final report:** [`report/final_report.pdf`](report/final_report.pdf) (source: `report/final_report.qmd`).
+**Final report:** [`report/final_report.pdf`](report/final_report.pdf) · [web version](https://michaelchm0910.github.io/pba-project-group-13/report/final_report.html) (source: `report/final_report.qmd`).
 
 ## Key Findings
 
@@ -31,7 +31,7 @@ popularity on Spotify, and does the association hold among songs of the same gen
 R/01_get_data.R                    download raw data -> data/spotify_tracks_clean.csv
 data/spotify_tracks_clean.csv      cleaned data, one row per song (81,344 songs)
 data/codebook.md                   variable table (name, meaning, unit)
-report/final_report.qmd            FINAL REPORT: computes every table and figure (renders to PDF)
+report/final_report.qmd            FINAL REPORT: computes every table and figure (renders to PDF and HTML)
 analysis/01_data_check.qmd         data check + first pass of Step 1 and Step 2
 analysis/02_milestone3_figures.qmd Milestone 3: two figures + write-up (renders to PDF)
 analysis/03_milestone4.qmd         Milestone 4: regression table + write-up (renders to PDF)
