@@ -70,9 +70,12 @@ Large raw data files are kept out of the repository (`data/raw/` is git-ignored)
 
 ## Use of AI Tools
 
-Following the course policy, we disclose that we used Claude (Anthropic), an AI
-assistant, to help write and debug R code (data cleaning, regressions, bootstrap
-intervals, figures, the Shiny app), to suggest follow-up analyses, and to draft
+Following the course policy, we disclose that we used Claude (Anthropic) as a
+coding and writing assistant. The team chose the research question, the
+hypotheses and the data, decided which analyses to run and report, and wrote
+first versions of several parts (see the commit authors). At our request,
+Claude wrote and debugged R code (data cleaning, regressions, bootstrap
+intervals, figures, the Shiny app), proposed some robustness checks, and drafted
 parts of the milestone and final report text, which the team checked and
 revised. All numbers are computed by the code in this repository. See the
 appendix of the final report.

@@ -167,8 +167,14 @@ X_within <- songs |>
   ungroup()
 vif <- sapply(vif_vars, function(v)
   1 / (1 - summary(lm(reformulate(setdiff(vif_vars, v), v), data = X_within))$r.squared))
-# (3) Residuals of the headline model
+# (3) Residuals of the headline model, and a Breusch-Pagan test for
+#     heteroskedasticity (studentized/Koenker version: N x R^2 from regressing
+#     the squared residuals on the model's regressors)
 res2 <- resid(m2)
+bp_aux <- lm(I(res2^2) ~ dance10 + factor(track_genre), data = songs)
+bp_stat <- nobs(bp_aux) * summary(bp_aux)$r.squared
+bp_df   <- length(coef(bp_aux)) - 1
+bp_p    <- pchisq(bp_stat, bp_df, lower.tail = FALSE)
 ```
 
 \begin{center}
@@ -250,7 +256,11 @@ Kaggle and Hugging Face), collected from the Spotify Web API. It has 114,000
 tracks: 1,000 tracks for each of 114 Spotify genres, with each track's
 popularity and Spotify's audio features. Popularity is one snapshot taken when
 the data were collected (published around 2022; the exact date is not
-documented).
+documented). The data have no release dates and only this one snapshot, so we
+cannot follow popularity over time or show a trend figure; all our comparisons
+are between songs at the same point in time. The data are public and describe
+songs and artists, not listeners, so they contain no personal information about
+individual users.
 
 **Cleaning and unit of observation.** The raw file lists the same track several
 times: a track can appear under several genres, and the same song often appears
@@ -298,10 +308,13 @@ songs:
 1. **All songs:** $\text{popularity}_i = \alpha + \beta \cdot \text{danceability}_i + \varepsilon_i$.
    $\beta$ is the raw difference in popularity between more and less danceable songs.
 2. **Within genre:** we add a separate intercept for each genre (genre fixed
-   effects). $\beta$ now compares more and less danceable songs **in the same
+   effects): $\text{popularity}_{i} = \alpha_{g(i)} + \beta \cdot \text{danceability}_i + \varepsilon_i$,
+   where $\alpha_{g(i)}$ is the intercept of song $i$'s genre. $\beta$ now compares more and less danceable songs **in the same
    genre**, which removes any difference in average popularity between genres.
    This is our **headline comparison**.
-3. **Within artist:** we also add a separate intercept for each artist, so
+3. **Within artist:** we also add a separate intercept for each artist:
+   $\text{popularity}_{i} = \alpha_{g(i)} + \gamma_{a(i)} + \beta \cdot \text{danceability}_i + \varepsilon_i$,
+   where $\gamma_{a(i)}$ is the intercept of song $i$'s artist. Now
    $\beta$ compares songs **by the same artist**. This holds fixed the artist's
    fame, label and marketing, which could be related to both the style of their
    songs and their popularity. Only artists with two or more songs in the data
@@ -311,7 +324,8 @@ songs:
 We measure danceability in steps of 0.1, so $\beta$ is the difference in
 popularity points for a song that is 0.1 more danceable. We use
 heteroskedasticity-robust standard errors (HC2), which do not assume that the
-spread of popularity is the same at every level of danceability; for the
+spread of popularity is the same at every level of danceability (a
+Breusch–Pagan test in Section 5.5 shows that it is not); for the
 within-artist models we cluster standard errors by artist, because songs by the
 same artist are not independent. For the headline table we also report a 95%
 percentile bootstrap interval from `r B` resamples of songs. Follow-up analyses
@@ -647,11 +661,17 @@ within genre, are all below `r ceiling(max(vif))`: the largest is
 `r sprintf("%.1f", vif[["danceability"]])`. A common rule of thumb treats values
 above 5 or 10 as a problem, so multicollinearity does not drive our results.
 
-**Residuals.** The residuals of the headline model are not normally
-distributed: popularity is bounded between 0 and 100, and
-`r pct(mean(songs$popularity == 0), 1)` of songs have a popularity of exactly 0.
-With `r comma(nrow(songs))` songs this does not bias the estimate, but it is the
-reason we use robust (HC2) standard errors throughout, and why @tbl-main also
+**Residuals and heteroskedasticity.** @fig-resid in the appendix plots the
+residuals of the headline model against its fitted values. The residuals are
+not normally distributed: popularity is bounded between 0 and 100, and
+`r pct(mean(songs$popularity == 0), 1)` of songs have a popularity of exactly 0,
+which shows up as a band of points along the lower edge of the plot. Their
+spread is also not the same for every song. A studentized Breusch–Pagan test
+(regressing the squared residuals on danceability and the genre dummies)
+rejects equal variance (BP = `r comma(round(bp_stat))`, df = `r bp_df`,
+p < 0.001). With `r comma(nrow(songs))` songs neither problem biases the
+estimate, but unequal variance makes the usual standard errors wrong. This is
+why we use robust (HC2) standard errors throughout, and why @tbl-main also
 reports the model without popularity-0 songs.
 
 # Discussion
@@ -739,15 +759,41 @@ Salganik, M. J., Dodds, P. S., & Watts, D. J. (2006). Experimental study of
 inequality and unpredictability in an artificial cultural market. *Science*,
 311(5762), 854–856.
 
+# Appendix: Residual Plot {.unnumbered}
+
+```{r}
+#| label: fig-resid
+#| fig-cap: "Residuals against fitted values for the headline model (within genre, @tbl-main, column 2). One point per song. Each vertical cluster is roughly one genre, and the spread of the residuals differs a lot between clusters (unequal variance). The diagonal line along the lower edge is the songs with popularity 0, whose residual is minus their fitted value."
+#| fig-width: 7
+#| fig-height: 3.2
+#| dev: png
+#| dpi: 200
+tibble(fitted = fitted(m2), resid = res2) |>
+  ggplot(aes(fitted, resid)) +
+  geom_point(alpha = 0.04, size = 0.3) +
+  geom_hline(yintercept = 0, colour = "grey40") +
+  labs(x = "Fitted popularity", y = "Residual")
+```
+
 # Appendix: Use of AI Tools {.unnumbered}
 
-Following the course policy, we disclose our use of AI. We used Claude
-(Anthropic), an AI assistant, during the project to: suggest how to clean the
-duplicate songs; write and debug R code for the data cleaning, regressions,
-bootstrap intervals and figures; suggest follow-up analyses (the quadratic
-term, the genre interaction, the audio-feature controls, the within-artist
-comparison and HC2 standard errors); and draft parts of the text of the
-milestones and of this report, which the team then checked and revised. Every
-number in this report is computed by the code in our repository, and the team
-ran and checked all code. The original AI conversations are available on
-request.
+Following the course policy, we disclose how we used AI. We used Claude
+(Anthropic) as a coding and writing assistant.
+
+**What the team decided.** The team chose the research question, the
+hypotheses and the dataset, decided which analyses to run and which results to
+report, and wrote first versions of several parts (for example, the Milestone 3
+figures, the first Milestone 4 analysis and the extension models; see the commit
+authors on GitHub). We reviewed every AI suggestion and decided whether to use
+it.
+
+**What the AI did, at our request.** It wrote and debugged R code for the data
+cleaning, the regressions, the robust standard errors, the bootstrap intervals
+and the figures. It proposed some robustness checks (for example, HC2 standard
+errors and the comparison within the same artist), which we ran and kept only
+when they answered a question we had. It also drafted parts of the text, which
+we checked and revised.
+
+**How we checked it.** Every number in this report is computed by the code in
+our repository. We re-ran the code ourselves and compared the numbers in the
+text with the output. The original AI conversations are available on request.
