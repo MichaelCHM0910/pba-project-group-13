@@ -1,0 +1,638 @@
+---
+title: "Does Danceability Make a Song Popular?"
+subtitle: "Evidence from 81,344 Spotify Songs | PBA Fall 2026 | Group 13 | Final Report"
+author: "張宏敏 (leader), 陳禹之, 卓妤薪, 黃湘琴, 薛函書"
+date: "2026-12-20"
+date-format: "MMMM D, YYYY"
+format:
+  pdf:
+    pdf-engine: xelatex
+    CJKmainfont: "Microsoft JhengHei"
+    geometry: margin=2.2cm
+    number-sections: true
+    fig-pos: "H"
+    colorlinks: true
+    include-in-header:
+      text: |
+        \usepackage{xurl}
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+# Open the RStudio project and click Render. Every number, table and figure in
+# this report is computed below from data/spotify_tracks_clean.csv.
+library(tidyverse)
+library(here)
+library(sandwich)   # robust (HC2) standard errors
+library(fixest)     # artist fixed effects (more than 30,000 artists)
+library(knitr)
+
+clean_path <- here("data", "spotify_tracks_clean.csv")
+if (!file.exists(clean_path)) source(here("R", "01_get_data.R"))  # rebuild if missing
+
+songs <- read_csv(clean_path, show_col_types = FALSE) |>
+  mutate(dance10 = danceability * 10)   # coefficient = effect of +0.1 danceability
+songs_nz <- songs |> filter(popularity > 0)
+
+theme_set(theme_minimal(base_size = 10) +
+            theme(plot.title.position = "plot",
+                  plot.caption = element_text(size = 7, colour = "grey30")))
+
+# helpers
+se2   <- function(m, v = "dance10") sqrt(diag(vcovHC(m, type = "HC2")))[v]
+f2    <- function(x) sub("^-(0\\.00)$", "\\1", sprintf("%.2f", x))  # no "-0.00"
+comma <- function(x) format(x, big.mark = ",")
+pct   <- function(x, d = 0) paste0(round(100 * x, d), "%")
+gh    <- "https://github.com/MichaelCHM0910/pba-project-group-13"
+```
+
+```{r}
+#| label: models
+# Headline models (Table 1)
+m1 <- lm(popularity ~ dance10, data = songs)
+m2 <- lm(popularity ~ dance10 + factor(track_genre), data = songs)
+m3 <- lm(popularity ~ dance10 + factor(track_genre), data = songs_nz)
+
+# Percentile bootstrap (500 resamples of songs). For the genre models we demean
+# danceability and popularity within genre, which gives the same slope as a
+# regression with genre dummies and is much faster.
+set.seed(13)
+B <- 500
+slope_raw    <- function(d) cov(d$dance10, d$popularity) / var(d$dance10)
+slope_within <- function(d) {
+  x <- d$dance10    - ave(d$dance10,    d$track_genre)
+  y <- d$popularity - ave(d$popularity, d$track_genre)
+  sum(x * y) / sum(x * x)
+}
+boot <- function(d, f) quantile(replicate(B, f(d[sample(nrow(d), replace = TRUE), ])),
+                                c(0.025, 0.975))
+ci1 <- boot(songs, slope_raw)
+ci2 <- boot(songs, slope_within)
+ci3 <- boot(songs_nz, slope_within)
+
+est <- function(m) unname(coef(m)["dance10"])
+r2  <- function(m) summary(m)$r.squared
+sd_dance <- sd(songs$danceability)
+```
+
+```{r}
+#| label: followups
+# Shape: quadratic term and danceability bins (both within genre)
+quad_terms <- c("dance10", "I(dance10^2)")
+m_quad <- lm(popularity ~ dance10 + I(dance10^2) + factor(track_genre), data = songs)
+t_quad <- coef(m_quad)["I(dance10^2)"] / se2(m_quad, "I(dance10^2)")
+m_high <- lm(popularity ~ dance10 + factor(track_genre),
+             data = filter(songs, danceability >= 0.7))
+
+songs <- songs |>
+  mutate(dance_bin = cut(danceability, breaks = c(0, seq(0.2, 1, by = 0.1)),
+                         include.lowest = TRUE))
+m_bin <- lm(popularity ~ dance_bin + factor(track_genre), data = songs)
+
+# Does the slope differ by genre?
+m_int <- lm(popularity ~ dance10 * factor(track_genre), data = songs)
+int_test <- anova(m2, m_int)
+
+genre_slopes <- songs |>
+  group_by(track_genre) |>
+  group_modify(~ {
+    m <- lm(popularity ~ dance10, data = .x)
+    tibble(n = nrow(.x), estimate = coef(m)[["dance10"]], se = se2(m))
+  }) |>
+  ungroup() |>
+  mutate(ci_low = estimate - 1.96 * se, ci_high = estimate + 1.96 * se,
+         sign = case_when(ci_low > 0  ~ "Clearly positive",
+                          ci_high < 0 ~ "Clearly negative",
+                          TRUE        ~ "Unclear (CI includes 0)"),
+         rank = rank(estimate, ties.method = "first"))
+n_sign <- count(genre_slopes, sign) |> deframe()
+gs <- function(g) f2(genre_slopes$estimate[genre_slopes$track_genre == g])
+
+# Other audio features and the artist
+six  <- "energy + valence + loudness + tempo + duration_min + explicit"
+rest <- "speechiness + acousticness + instrumentalness + liveness"
+m_six  <- lm(as.formula(paste("popularity ~ dance10 +", six, "+ factor(track_genre)")),
+             data = songs)
+m_full <- lm(as.formula(paste("popularity ~ dance10 +", six, "+", rest,
+                              "+ factor(key) + factor(mode) + factor(time_signature)",
+                              "+ factor(track_genre)")), data = songs)
+r2_audio_only <- summary(lm(as.formula(paste("popularity ~", "dance10 +", six, "+", rest,
+                                              "+ factor(key) + factor(mode) + factor(time_signature)")),
+                            data = songs))$r.squared
+
+m_artist <- feols(popularity ~ dance10 | artists + track_genre, data = songs,
+                  cluster = ~artists, notes = FALSE)
+m_artist_full <- feols(as.formula(paste("popularity ~ dance10 +", six, "+", rest,
+                                        "+ i(key) + i(mode) + i(time_signature)",
+                                        "| artists + track_genre")),
+                       data = songs, cluster = ~artists, notes = FALSE)
+artist_counts <- songs |> filter(!is.na(artists)) |> count(artists)
+```
+
+\begin{center}
+\small Code and data: \url{https://github.com/MichaelCHM0910/pba-project-group-13}
+\end{center}
+
+**Summary.** Many people in the music industry believe that danceable songs are
+more likely to become hits. We test this with `r comma(nrow(songs))` songs in
+`r n_distinct(songs$track_genre)` genres from the Spotify Tracks Dataset.
+Across all songs, a song that is 0.1 more danceable is `r f2(est(m1))` points
+more popular on Spotify's 0–100 scale, but most of this comes from differences
+between genres: comparing songs **within the same genre**, the gap shrinks to
+`r f2(est(m2))` points (95% CI `r f2(ci2[1])` to `r f2(ci2[2])`). The gap is
+about the same when we compare songs by the same artist, and when we control for
+every other audio feature in the data. It is real but small, it levels off for
+songs above about 0.5–0.6 in danceability, and it even turns negative in some
+genres. Genre and artist tell us far more about a song's popularity than how
+danceable it is.
+
+# Introduction
+
+Streaming has changed how songs become popular. A large share of listening now
+happens through playlists, and many popular playlists are built for parties,
+workouts and short videos, where a strong, steady beat matters. Record labels
+and producers often say that a "danceable" song has a better chance of becoming
+a hit. If that is true, danceability should be visible in the data: more
+danceable songs should, on average, be more popular.
+
+Our research question has two parts:
+
+1. **Is a song's danceability associated with its popularity on Spotify?** (H1:
+   more danceable songs are more popular.)
+2. **Does the association hold among songs of the same genre?** (H2: part of the
+   overall pattern comes from genre, because some genres, such as dance and
+   hip-hop, are both more danceable and more popular than others, such as
+   classical or ambient.)
+
+The second part matters because a raw comparison mixes two things: whether a
+song is danceable, and what kind of music it is. A producer making a rock song
+wants to know whether a more danceable *rock* song does better, not whether
+dance music does better than rock. Our question is **descriptive**: we measure
+how popularity differs between more and less danceable songs that are otherwise
+similar. We do not claim that making a given song more danceable would raise its
+popularity.
+
+# What Earlier Studies Found and What We Add
+
+Research on "hit song science" asks whether a song's audio features can predict
+its success. Pachet and Roy (2008) trained classifiers on a large database of
+songs and found that acoustic features could not predict popularity much better
+than chance, and concluded that hit song science "is not yet a science."
+Herremans, Martens and Sörensen (2014) focused on dance songs and found that
+audio features have some, but limited, power to separate top-10 hits from songs
+lower in the charts. Interiano et al. (2018) studied about half a million songs
+released in the UK between 1985 and 2015 and found that successful songs tend to
+be happier and more "party-like" (more danceable, less relaxed) than average.
+Askin and Mauskapf (2017) found that songs in the Billboard Hot 100 do better
+when they sound somewhat different from other songs released at the same time,
+which suggests that a feature's value depends on what it is compared with. A
+different line of work shows why popularity is hard to predict at all:
+Salganik, Dodds and Watts (2006) showed in an online experiment that social
+influence makes success both unequal and unpredictable, so even identical songs
+can end up with very different popularity.
+
+Our project adds three things. First, most earlier studies look at songs that
+reached the charts; our data cover `r n_distinct(songs$track_genre)` genres and
+include unpopular songs, so we can compare across the whole range of
+popularity. Second, we separate danceability from two things that are related to
+both danceability and popularity: genre (by comparing songs within the same
+genre) and the artist (by comparing songs by the same artist). Third, following
+Askin and Mauskapf's idea that context matters, we estimate the
+danceability–popularity slope separately for every genre and test whether it
+differs.
+
+# Data
+
+**Source.** We use the Spotify Tracks Dataset by Maharshi Pandya (available on
+Kaggle and Hugging Face), collected from the Spotify Web API. It has 114,000
+tracks: 1,000 tracks for each of 114 Spotify genres, with each track's
+popularity and Spotify's audio features. Popularity is one snapshot taken when
+the data were collected (published around 2022; the exact date is not
+documented).
+
+**Cleaning and unit of observation.** The raw file lists the same track several
+times: a track can appear under several genres, and the same song often appears
+again on compilation albums (for example, Imagine Dragons' "Thunder" on
+"Halloween Party 2022") under a different track ID, usually with popularity 0
+even when the original is a hit. Our script `R/01_get_data.R` (1) keeps each
+track ID once, under the first genre it appears with (89,741 tracks), and (2)
+keeps one row per song (same title and artists), the version with the highest
+popularity. **One row of our data is one song**, and we have
+**`r comma(nrow(songs))` songs in `r n_distinct(songs$track_genre)` genres**.
+`r comma(sum(songs$popularity == 0))` songs (`r pct(mean(songs$popularity == 0), 1)`)
+still have popularity 0; we keep them, and check that our results do not depend
+on them.
+
+**Variables.** The outcome is **popularity** (0–100), which Spotify computes
+mostly from how many plays a track has had recently. The main explanatory
+variable is **danceability** (0–1), Spotify's measure of how suitable a track is
+for dancing based on tempo, rhythm stability and beat strength. We use
+**genre** (113 genres) and the **artist** (`r comma(nrow(artist_counts))`
+artists or artist groups) to make comparisons within groups, and the other audio
+features (energy, loudness, valence, tempo, length, explicit lyrics,
+speechiness, acousticness, instrumentalness, liveness, key, mode and time
+signature) as controls. The full variable table is in `data/codebook.md`.
+
+```{r}
+#| label: tbl-summary
+#| tbl-cap: "Summary statistics (one row = one song)."
+vars <- c("Popularity (0-100)" = "popularity", "Danceability (0-1)" = "danceability",
+          "Energy (0-1)" = "energy", "Valence (0-1)" = "valence",
+          "Loudness (dB)" = "loudness", "Tempo (BPM)" = "tempo",
+          "Length (minutes)" = "duration_min")
+map_dfr(vars, \(v) {
+  x <- songs[[v]]
+  tibble(Mean = mean(x), SD = sd(x), Min = min(x), Median = median(x), Max = max(x))
+}, .id = "Variable") |>
+  kable(digits = 2, align = "lrrrrr")
+```
+
+# Method
+
+We compare the average popularity of songs that differ in danceability, using
+linear regression (OLS). Each step makes the comparison between more similar
+songs:
+
+1. **All songs:** $\text{popularity}_i = \alpha + \beta \cdot \text{danceability}_i + \varepsilon_i$.
+   $\beta$ is the raw difference in popularity between more and less danceable songs.
+2. **Within genre:** we add a separate intercept for each genre (genre fixed
+   effects). $\beta$ now compares more and less danceable songs **in the same
+   genre**, which removes any difference in average popularity between genres.
+   This is our **headline comparison**.
+3. **Within artist:** we also add a separate intercept for each artist, so
+   $\beta$ compares songs **by the same artist**. This holds fixed the artist's
+   fame, label and marketing, which could be related to both the style of their
+   songs and their popularity. Only artists with two or more songs in the data
+   contribute to this comparison
+   (`r comma(sum(artist_counts$n >= 2))` artists, `r comma(sum(artist_counts$n[artist_counts$n >= 2]))` songs).
+
+We measure danceability in steps of 0.1, so $\beta$ is the difference in
+popularity points for a song that is 0.1 more danceable. We use
+heteroskedasticity-robust standard errors (HC2), which do not assume that the
+spread of popularity is the same at every level of danceability; for the
+within-artist models we cluster standard errors by artist, because songs by the
+same artist are not independent. For the headline table we also report a 95%
+percentile bootstrap interval from `r B` resamples of songs. Follow-up analyses
+check the shape of the relationship (a quadratic term and danceability groups),
+whether the slope differs by genre (an interaction between danceability and
+genre), and whether the result holds after controlling for all other audio
+features.
+
+**What our comparison can and cannot show.** Even within genre and artist, more
+danceable songs may differ in other ways we do not observe (for example, how
+much they were promoted, or whether they were released as singles). Our
+estimates therefore describe how popularity differs between songs; they are not
+the causal effect of changing a song's danceability. To read them causally, we
+would need to assume that, among songs of the same genre and artist, danceability
+is unrelated to everything else that affects popularity, which is unlikely to
+hold exactly.
+
+# Results
+
+## Headline result: a small association that shrinks within genre
+
+```{r}
+#| label: fig-overall
+#| fig-cap: "Danceability and popularity, all songs. One point per song; red line = smooth trend."
+#| fig-width: 7
+#| fig-height: 3.3
+ggplot(songs, aes(danceability, popularity)) +
+  geom_point(alpha = 0.04, size = 0.5) +
+  geom_smooth(method = "gam", formula = y ~ s(x, bs = "cs"), colour = "red", linewidth = 1) +
+  labs(x = "Danceability (0 = least, 1 = most danceable)", y = "Popularity (0-100)",
+       caption = "Source: Spotify Tracks Dataset (Maharshi Pandya), cleaned to one row per song.")
+```
+
+@fig-overall shows the raw data. The relationship is weak: at every level of
+danceability, popularity ranges from 0 to over 90 (the correlation is
+`r f2(cor(songs$danceability, songs$popularity))`). The trend rises from the
+least danceable songs to the middle of the range and then flattens.
+
+```{r}
+#| label: tbl-main
+#| tbl-cap: "Danceability and popularity (outcome: Spotify popularity, 0-100)."
+fmt  <- function(m) sprintf("%.2f (%.2f)", est(m), se2(m))
+fmtc <- function(ci) sprintf("[%.2f, %.2f]", ci[1], ci[2])
+pval <- function(m) {
+  p <- 2 * pnorm(-abs(est(m) / se2(m)))
+  if (p < 0.001) "< 0.001" else sprintf("%.3f", p)
+}
+tibble(
+  Term = c("Danceability (+0.1)", "Bootstrap 95% CI", "p-value", "Genre fixed effects",
+           "R-squared", "N (songs)"),
+  `(1) All songs` = c(fmt(m1), fmtc(ci1), pval(m1), "No", sprintf("%.3f", r2(m1)), comma(nobs(m1))),
+  `(2) Within genre` = c(fmt(m2), fmtc(ci2), pval(m2), "Yes", sprintf("%.3f", r2(m2)), comma(nobs(m2))),
+  `(3) Within genre, no popularity 0` = c(fmt(m3), fmtc(ci3), pval(m3), "Yes", sprintf("%.3f", r2(m3)), comma(nobs(m3)))
+) |>
+  kable(col.names = c("", "(1) All songs", "(2) Within genre", "(3) Within genre, no pop. 0"),
+        align = "lccc")
+```
+
+*Notes.* Cells show the coefficient on danceability (per +0.1) with robust
+(HC2) standard errors in parentheses. One row of the data is one song. Column 3
+drops the `r comma(nobs(m1) - nobs(m3))` songs with popularity exactly 0.
+
+@tbl-main is our headline result. Across all songs (column 1), a song that is
+0.1 more danceable is `r f2(est(m1))` points more popular (95% CI
+`r f2(ci1[1])` to `r f2(ci1[2])`). Since the standard deviation of danceability
+is `r f2(sd_dance)`, a one-standard-deviation difference in danceability goes
+with only about `r sprintf("%.1f", est(m1) * sd_dance * 10)` popularity points,
+and danceability alone explains `r pct(r2(m1), 1)` of the variation in
+popularity. Comparing songs **within the same genre** (column 2), the estimate
+falls to `r f2(est(m2))` points (CI `r f2(ci2[1])` to `r f2(ci2[2])`): about
+`r round(100 * (1 - est(m2) / est(m1)))`% of the raw pattern comes from genres
+that are both more danceable and more popular, which supports H2. The remaining
+association is still clearly different from zero (p < 0.001), so H1 holds, but
+it is small: moving from a fairly undanceable song (0.4) to a very danceable one
+(0.8) goes with about `r sprintf("%.1f", 4 * est(m2))` points on a 0–100 scale.
+Dropping songs with popularity 0 (column 3) gives `r f2(est(m3))`, so they do
+not drive the result. Genre explains far more than danceability: adding it
+raises R-squared from `r sprintf("%.3f", r2(m1))` to `r f2(r2(m2))`.
+
+## The relationship levels off
+
+```{r}
+#| label: fig-curve
+#| fig-cap: "Popularity by danceability, adjusted for genre. Points = groups of songs by danceability; red line = quadratic model; both with 95% CI."
+#| fig-width: 7
+#| fig-height: 3.3
+mean_pop <- mean(songs$popularity)
+grid <- seq(min(songs$danceability[songs$danceability > 0]), max(songs$danceability),
+            length.out = 100)
+X <- cbind(grid * 10 - mean(songs$dance10), (grid * 10)^2 - mean(songs$dance10^2))
+V <- vcovHC(m_quad, type = "HC2")[quad_terms, quad_terms]
+curve_df <- tibble(danceability = grid,
+                   fit = mean_pop + as.numeric(X %*% coef(m_quad)[quad_terms]),
+                   se = sqrt(rowSums((X %*% V) * X)))
+bin_terms <- paste0("dance_bin", levels(songs$dance_bin)[-1])
+share <- as.numeric(prop.table(table(songs$dance_bin)))
+L <- (diag(length(share)) - rep(1, length(share)) %o% share)[, -1]
+V_bin <- vcovHC(m_bin, type = "HC2")[bin_terms, bin_terms]
+bin_df <- songs |>
+  group_by(dance_bin) |>
+  summarise(n = n(), danceability = mean(danceability)) |>
+  mutate(fit = mean_pop + as.numeric(L %*% coef(m_bin)[bin_terms]),
+         se = sqrt(rowSums((L %*% V_bin) * L)))
+top_bins <- bin_df |> filter(danceability > 0.5)
+
+ggplot(curve_df, aes(danceability, fit)) +
+  geom_ribbon(aes(ymin = fit - 1.96 * se, ymax = fit + 1.96 * se), fill = "red", alpha = 0.15) +
+  geom_line(colour = "red", linewidth = 1) +
+  geom_pointrange(data = bin_df, aes(ymin = fit - 1.96 * se, ymax = fit + 1.96 * se),
+                  colour = "grey20", size = 0.3) +
+  scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  labs(x = "Danceability (0-1)", y = "Popularity, adjusted for genre",
+       caption = "Both models control for genre. Robust (HC2) SEs. The y-axis is zoomed in (popularity runs from 0 to 100).")
+```
+
+@fig-overall suggested a curved shape, so we add a squared danceability term
+(within genre). The squared term is negative (t = `r sprintf("%.1f", t_quad)`),
+so the line is curved. A negative squared term alone does not tell us whether
+popularity actually falls for the most danceable songs, so we also group songs
+by danceability without assuming any shape (points in @fig-curve). Popularity
+rises with danceability up to about 0.5–0.6 and then levels off: the groups
+above 0.5 all sit between `r sprintf("%.1f", min(top_bins$fit))` and
+`r sprintf("%.1f", max(top_bins$fit))`. Among songs with danceability of 0.7 or
+more, the within-genre slope is `r f2(est(m_high))` per +0.1 (95% CI
+`r f2(est(m_high) - 1.96 * se2(m_high))` to `r f2(est(m_high) + 1.96 * se2(m_high))`).
+So being *very* danceable does not go with any extra popularity; the small drop
+at the right end of the red curve comes from the shape of a quadratic model, not
+from the data.
+
+## The slope differs across genres
+
+```{r}
+#| label: fig-genre
+#| fig-cap: "The danceability slope in each of the 113 genres (separate regression per genre, 95% CI from HC2 robust SEs), ordered from most negative to most positive."
+#| fig-width: 7
+#| fig-height: 4.3
+show_labels <- c("classical", "hip-hop", "pop", "dance", "rock", "sleep")
+ggplot(genre_slopes, aes(rank, estimate, colour = sign)) +
+  geom_hline(yintercept = 0, colour = "grey40") +
+  geom_pointrange(aes(ymin = ci_low, ymax = ci_high), size = 0.12, linewidth = 0.35) +
+  ggrepel::geom_text_repel(data = filter(genre_slopes, track_genre %in% show_labels),
+                           aes(label = track_genre), colour = "black", size = 3.2,
+                           min.segment.length = 0, box.padding = 0.5,
+                           max.overlaps = Inf, seed = 13) +
+  scale_colour_manual(values = c("Clearly positive" = "#1b7837", "Clearly negative" = "#c51b7d",
+                                 "Unclear (CI includes 0)" = "grey60")) +
+  labs(x = "Genres, ordered by slope", y = "Popularity points per +0.1 danceability",
+       colour = NULL) +
+  theme(legend.position = "top", axis.text.x = element_blank(),
+        panel.grid.major.x = element_blank(), panel.grid.minor.x = element_blank())
+```
+
+Is the within-genre slope of `r f2(est(m2))` the same in every genre? A model
+that lets the slope differ by genre fits better than one with a single slope
+(F = `r f2(int_test$F[2])`, df = `r int_test$Df[2]`, p < 0.001). @fig-genre
+shows the slope in each genre. It is clearly positive in
+`r n_sign[["Clearly positive"]]` genres (for example classical,
+`r gs("classical")`, and latin, `r gs("latin")`), clearly negative in
+`r n_sign[["Clearly negative"]]` (for example hip-hop, `r gs("hip-hop")`, and
+sleep, `r gs("sleep")`), and not distinguishable from zero in the other
+`r n_sign[["Unclear (CI includes 0)"]]` (for example pop, `r gs("pop")`, and
+dance, `r gs("dance")`). In genres that are already danceable, such as hip-hop
+or dance, being even more danceable does not help; in less danceable genres,
+such as classical, the more danceable pieces are more popular. This fits
+Askin and Mauskapf's (2017) point that a feature's value depends on what a song
+is compared with. Still, letting the slope differ adds little to the fit
+(R-squared rises from `r sprintf("%.3f", r2(m2))` to `r sprintf("%.3f", r2(m_int))`),
+and with about 700 songs per genre, many genre slopes are imprecise.
+
+## Other audio features and the artist
+
+```{r}
+#| label: tbl-robust
+#| tbl-cap: "Robustness of the danceability coefficient (per +0.1). Outcome: Spotify popularity (0-100)."
+row_lm <- function(label, m, ctrl, fe) {
+  e <- est(m); s <- se2(m)
+  tibble(Comparison = label, Controls = ctrl, `Fixed effects` = fe,
+         Estimate = sprintf("%.2f (%.2f)", e, s),
+         `95% CI` = sprintf("[%.2f, %.2f]", e - 1.96 * s, e + 1.96 * s),
+         N = comma(nobs(m)), `R-sq.` = sprintf("%.3f", r2(m)))
+}
+row_fe <- function(label, m, ctrl, fe) {
+  e <- unname(coef(m)["dance10"]); s <- unname(se(m)["dance10"])
+  tibble(Comparison = label, Controls = ctrl, `Fixed effects` = fe,
+         Estimate = sprintf("%.2f (%.2f)", e, s),
+         `95% CI` = sprintf("[%.2f, %.2f]", e - 1.96 * s, e + 1.96 * s),
+         N = comma(nobs(m)), `R-sq.` = sprintf("%.3f", fixest::r2(m, "r2")))
+}
+bind_rows(
+  row_lm("(a) Within genre (headline)", m2, "None", "Genre"),
+  row_lm("(b) + six audio features", m_six, "Six", "Genre"),
+  row_lm("(c) + all audio features", m_full, "All", "Genre"),
+  row_fe("(d) Within artist", m_artist, "None", "Genre + artist"),
+  row_fe("(e) Within artist + all features", m_artist_full, "All", "Genre + artist")
+) |>
+  kable(align = "lllcccc")
+```
+
+*Notes.* "Six" audio features are energy, valence, loudness, tempo, length and
+explicit lyrics; "All" adds speechiness, acousticness, instrumentalness,
+liveness, key, mode and time signature. Rows (a)–(c): HC2 robust standard
+errors. Rows (d)–(e): standard errors clustered by artist; songs by artists with
+only one song in the data drop out because they have no other song to be
+compared with.
+
+Danceability goes together with other features: danceable songs also tend to be
+louder, happier and more energetic. If listeners respond to those features
+instead, the danceability estimate would pick them up. Rows (b) and (c) of
+@tbl-robust show that this is not the case: with all audio features in the data
+as controls, the estimate is `r f2(est(m_full))`, close to the headline
+`r f2(est(m2))`. All the other features together add only
+`r sprintf("%.1f", 100 * (r2(m_full) - r2(m2)))` percentage points to R-squared,
+and without genre they explain only `r pct(r2_audio_only, 1)` of popularity.
+
+The most likely objection to our result is the artist: famous artists may make
+more danceable songs, and their songs are popular because they are famous.
+Rows (d) and (e) compare songs **by the same artist**. The estimate is
+`r f2(coef(m_artist)[["dance10"]])` (and `r f2(coef(m_artist_full)[["dance10"]])`
+with all features), about the same as the headline. So the danceability gap is
+not explained by which artists make danceable songs. At the same time, the
+artist explains a great deal: R-squared jumps to
+`r f2(fixest::r2(m_artist, "r2"))`, which matches the idea that who performs a song
+matters much more than how it sounds.
+
+```{r}
+#| label: fig-features
+#| fig-cap: "All audio features in one model (within genre; also controls for key, mode and time signature). Continuous features are standardized, so each estimate is the difference in popularity for a one-standard-deviation difference in that feature. 95% CI from HC2 robust SEs."
+#| fig-width: 7
+#| fig-height: 3.6
+features <- c("danceability", "energy", "valence", "loudness", "tempo", "duration_min",
+              "speechiness", "acousticness", "instrumentalness", "liveness")
+songs_z <- songs |> mutate(across(all_of(features), ~ as.numeric(scale(.x))))
+m_z <- lm(as.formula(paste("popularity ~", paste(features, collapse = " + "),
+                           "+ explicit + factor(key) + factor(mode) + factor(time_signature) + factor(track_genre)")),
+          data = songs_z)
+terms <- c(features, "explicitTRUE")
+labels <- c(danceability = "Danceability", energy = "Energy", valence = "Valence (happy vs. sad)",
+            loudness = "Loudness", tempo = "Tempo", duration_min = "Song length",
+            speechiness = "Speechiness (spoken words)", acousticness = "Acousticness",
+            instrumentalness = "Instrumentalness (no vocals)", liveness = "Liveness (live audience)",
+            explicitTRUE = "Explicit lyrics")
+feat <- tibble(feature = terms, estimate = unname(coef(m_z)[terms]), se = unname(se2(m_z, terms))) |>
+  mutate(label = labels[feature],
+         panel = if_else(feature == "explicitTRUE", "Yes vs. no", "Per +1 SD"),
+         highlight = feature == "danceability")
+ggplot(feat, aes(estimate, reorder(label, estimate), colour = highlight)) +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  geom_pointrange(aes(xmin = estimate - 1.96 * se, xmax = estimate + 1.96 * se),
+                  show.legend = FALSE, size = 0.3) +
+  facet_grid(panel ~ ., scales = "free_y", space = "free_y") +
+  scale_colour_manual(values = c(`FALSE` = "grey30", `TRUE` = "red")) +
+  labs(x = "Difference in popularity (points), with 95% CI", y = NULL) +
+  theme(strip.text.y = element_text(angle = 0))
+fe <- function(f) sprintf("%+.2f", feat$estimate[feat$feature == f])
+```
+
+@fig-features puts all audio features on the same scale. Within genre, a
+one-standard-deviation difference in danceability goes with `r fe("danceability")`
+points, which is in the middle of the pack: energy (`r fe("energy")`) and
+loudness (`r fe("loudness")`) have larger coefficients, but they are highly
+correlated with each other (r = `r f2(cor(songs$energy, songs$loudness))`), so
+their separate coefficients should be read with care. Explicit songs are
+`r sprintf("%.1f", feat$estimate[feat$feature == "explicitTRUE"])` points more
+popular. Every feature is associated with at most about one popularity point per
+standard deviation, small on a 0–100 scale.
+
+# Discussion
+
+**What we found.** More danceable songs are more popular on Spotify, but the
+difference is small, most of the raw pattern is explained by genre, and the
+association levels off above a danceability of about 0.5–0.6. The within-genre
+estimate (`r f2(est(m2))` points per +0.1) barely changes when we control for
+every other audio feature or compare songs by the same artist, so it is not
+simply a stand-in for loudness, energy or artist fame. The slope differs across
+genres and is negative in some of the most danceable genres. Overall, these
+results agree with Interiano et al. (2018), who found that successful songs are
+more "party-like", but they also agree with Pachet and Roy (2008): audio
+features explain very little of why one song is more popular than another. Genre
+explains about `r pct(r2(m2))` of the variation in popularity and the artist
+much more, while all audio features together explain less than 1 percentage
+point beyond genre. Social influence and promotion (Salganik, Dodds and Watts,
+2006), which we cannot measure, are likely to matter far more.
+
+**Limitations.**
+
+- *Not causal.* Even within genre and artist, more danceable songs may differ
+  in ways we do not observe, such as promotion, playlist placement, or whether a
+  song was released as a single.
+- *The sample is not all of Spotify.* The dataset has about 1,000 tracks per
+  genre, chosen by the data collector through the Spotify API. Small genres are
+  over-represented compared with Spotify as a whole, and how the 1,000 tracks
+  were picked is not documented.
+- *Popularity is one snapshot and favors recent plays.* An older hit that is
+  rarely played today gets a low score, so popularity measures current
+  listening, not lifetime success.
+- *Genre labels.* Each song is kept under the first genre it was listed under,
+  although many songs belong to several genres. Genres also differ a lot in how
+  many duplicate songs were removed (for example, pop keeps fewer songs).
+- *Measured features.* Danceability is Spotify's own algorithmic score, and how
+  it is computed is not public.
+- *Artists.* We treat each combination of performers (for example, a
+  collaboration) as one "artist", so collaborations are compared only with
+  songs by the same group of performers.
+
+**Improvements.** With more time we would (1) collect popularity over several
+dates to follow songs over time, which would let us ask whether songs that
+become more popular after being added to dance or party playlists are the
+danceable ones; (2) use chart data (such as weekly Spotify charts) to study
+success among released singles; and (3) link songs to playlist placements,
+which are likely to explain much of the popularity that audio features do not.
+
+**Implications.** For a producer or label, our results suggest that making a
+song more danceable is not a reliable path to popularity: the gap is small,
+there is no extra gain above moderate danceability, and in already-danceable
+genres the gap is zero or negative. What a song is compared with (its genre) and
+who performs it matter much more.
+
+# Code and Reproducibility
+
+All code is in our GitHub repository, `r gh`. `R/01_get_data.R` downloads the
+raw data and builds the cleaned file (`data/spotify_tracks_clean.csv`, also
+saved in the repository); this report (`report/final_report.qmd`) computes every
+table and figure from that file. The scripts in `analysis/` contain the
+milestone analyses and the follow-ups as plain R scripts. R packages:
+`tidyverse`, `here`, `sandwich`, `fixest`, `ggrepel`, `knitr`.
+
+# References {.unnumbered}
+
+Askin, N., & Mauskapf, M. (2017). What makes popular culture popular? Product
+features and optimal differentiation in music. *American Sociological Review*,
+82(5), 910–944.
+
+Herremans, D., Martens, D., & Sörensen, K. (2014). Dance hit song prediction.
+*Journal of New Music Research*, 43(3), 291–302.
+
+Interiano, M., Kazemi, K., Wang, L., Yang, J., Yu, Z., & Komarova, N. L. (2018).
+Musical trends and predictability of success in contemporary songs in and out of
+the top charts. *Royal Society Open Science*, 5(5), 171274.
+
+Pachet, F., & Roy, P. (2008). Hit song science is not yet a science. In
+*Proceedings of the 9th International Conference on Music Information Retrieval
+(ISMIR 2008)* (pp. 355–360).
+
+Pandya, M. (2022). Spotify Tracks Dataset [Data set]. Kaggle / Hugging Face.
+<https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset>
+
+Salganik, M. J., Dodds, P. S., & Watts, D. J. (2006). Experimental study of
+inequality and unpredictability in an artificial cultural market. *Science*,
+311(5762), 854–856.
+
+# Appendix: Use of AI Tools {.unnumbered}
+
+Following the course policy, we disclose our use of AI. We used Claude
+(Anthropic), an AI assistant, during the project to: suggest how to clean the
+duplicate songs; write and debug R code for the data cleaning, regressions,
+bootstrap intervals and figures; suggest follow-up analyses (the quadratic
+term, the genre interaction, the audio-feature controls, the within-artist
+comparison and HC2 standard errors); and draft parts of the text of the
+milestones and of this report, which the team then checked and revised. Every
+number in this report is computed by the code in our repository, and the team
+ran and checked all code. The original AI conversations are available on
+request.

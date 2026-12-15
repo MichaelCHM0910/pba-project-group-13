@@ -14,7 +14,16 @@ PBA Fall 2026 Final Project - **Group 13**
 
 **What makes a song popular?** Is a song's danceability associated with its
 popularity on Spotify, and does the association hold among songs of the same genre?
-Milestone 2 proposal: [`proposal/`](proposal/) (a first version; the team can still revise it).
+
+**Final report:** [`report/final_report.pdf`](report/final_report.pdf) (source: `report/final_report.qmd`).
+
+## Key Findings
+
+- Across all 81,344 songs, a song that is 0.1 more danceable is about **1.05 points** more popular (0-100 scale).
+- Comparing songs **within the same genre**, the gap shrinks to **0.33 points** (95% CI 0.24-0.40): most of the raw pattern comes from genre.
+- The gap is about the same **within the same artist** (0.35) and after controlling for **all other audio features** (0.31).
+- Popularity rises with danceability up to about 0.5-0.6 and then **levels off**; the slope differs by genre (positive in 29 genres, negative in 17).
+- Genre (R-squared 0.40) and artist (0.76) explain far more than danceability (0.009). The results are associations, not causal effects.
 
 ## Project Structure
 
@@ -22,19 +31,28 @@ Milestone 2 proposal: [`proposal/`](proposal/) (a first version; the team can st
 R/01_get_data.R                    download raw data -> data/spotify_tracks_clean.csv
 data/spotify_tracks_clean.csv      cleaned data, one row per song (81,344 songs)
 data/codebook.md                   variable table (name, meaning, unit)
+report/final_report.qmd            FINAL REPORT: computes every table and figure (renders to PDF)
 analysis/01_data_check.qmd         data check + first pass of Step 1 and Step 2
 analysis/02_milestone3_figures.qmd Milestone 3: two figures + write-up (renders to PDF)
 analysis/03_milestone4.qmd         Milestone 4: regression table + write-up (renders to PDF)
 analysis/03_milestone4_analysis.R  Milestone 4 models as a plain R script
 analysis/04_extensions.R           curved shape (quadratic + bins), danceability x genre interaction, Figure 3
 analysis/05_audio_controls.R       danceability with all audio features in the data as controls, Figure 4
+analysis/06_followups.R            slope in each genre (Figure 5), within-artist comparison, HC1/HC2/HC3
 figures/                           saved figures (PNG)
+app/app.R                          interactive Shiny app for the showcase (explore any genre)
+presentation/                      live demo script and poster-size figures for the showcase
 proposal/                          Milestone 2 proposal (English) and team plan (English/Chinese)
 ```
 
 To reproduce: open the project in RStudio, run `R/01_get_data.R` (or skip it:
-the cleaned file is already in `data/`), then render the files in `analysis/`.
-Packages: `tidyverse`, `here`, `sandwich`, `knitr` (and `modelsummary` for `analysis/03_milestone4_analysis.R`).
+the cleaned file is already in `data/`), then render `report/final_report.qmd`
+(about 3-4 minutes, mostly the bootstrap). The scripts in `analysis/` can be run
+on their own.
+Packages: `tidyverse`, `here`, `sandwich`, `fixest`, `ggrepel`, `knitr`
+(plus `modelsummary` for `analysis/03_milestone4_analysis.R` and `shiny`, `bslib` for `app/`).
+
+To open the app: `shiny::runApp("app")` in the RStudio console.
 
 ## How to Contribute (for team members)
 
@@ -49,3 +67,12 @@ Packages: `tidyverse`, `here`, `sandwich`, `knitr` (and `modelsummary` for `anal
 ## Data
 
 Large raw data files are kept out of the repository (`data/raw/` is git-ignored).
+
+## Use of AI Tools
+
+Following the course policy, we disclose that we used Claude (Anthropic), an AI
+assistant, to help write and debug R code (data cleaning, regressions, bootstrap
+intervals, figures, the Shiny app), to suggest follow-up analyses, and to draft
+parts of the milestone and final report text, which the team checked and
+revised. All numbers are computed by the code in this repository. See the
+appendix of the final report.
