@@ -66,7 +66,13 @@ To open the app: `shiny::runApp("app")` in the RStudio console.
 
 ## Data
 
-Large raw data files are kept out of the repository (`data/raw/` is git-ignored).
+The raw data is the Spotify Tracks Dataset by Maharshi Pandya (114,000 rows):
+
+- Hugging Face: <https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset>
+- Kaggle: <https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset>
+
+`R/01_get_data.R` downloads it from Hugging Face automatically. Large raw data files
+are kept out of the repository (`data/raw/` is git-ignored).
 
 ## Use of AI Tools
 

@@ -1,6 +1,6 @@
 # Group 13 - 海報用的大字版圖（存到 presentation/poster_figures/）
-# 和報告的圖是同一套計算，只是字放大；尺寸配合 A1 直式海報（主圖滿版、其他半欄），
-# 圖內不放標題（海報上的區塊標題就是圖的重點）。
+# 和報告的圖是同一套計算，只是字放大；尺寸就是 A1 直式海報上的實際大小（半欄寬 25.9 cm），
+# 所以圖裡的字級 = 印出來的字級。背景透明，圖內不放標題（海報上的區塊標題就是圖的重點）。
 library(tidyverse)
 library(here)
 library(sandwich)
@@ -10,12 +10,17 @@ songs <- read_csv(here("data", "spotify_tracks_clean.csv"), show_col_types = FAL
   mutate(dance10 = danceability * 10)
 out <- here("presentation", "poster_figures")
 dir.create(out, showWarnings = FALSE, recursive = TRUE)
-theme_set(theme_minimal(base_size = 22) +
-            theme(plot.title.position = "plot",
-                  plot.title = element_text(face = "bold"),
-                  plot.caption = element_text(size = 13, colour = "grey35")))
+clear <- element_rect(fill = "transparent", colour = NA)
+theme_set(theme_minimal(base_size = 24) +
+            theme(plot.background = clear, panel.background = clear, legend.background = clear,
+                  text = element_text(colour = "#1F2A44"),
+                  axis.text = element_text(size = 21, colour = "#1F2A44"),
+                  panel.grid.major = element_line(colour = "grey82"),
+                  panel.grid.minor = element_blank(),
+                  plot.caption = element_text(size = 17, colour = "grey30")))
 se2 <- function(m, v = "dance10") sqrt(diag(vcovHC(m, type = "HC2")))[v]
-save <- function(p, name, w = 11, h = 6.5) ggsave(file.path(out, name), p, width = w, height = h, dpi = 300, bg = "white")
+save <- function(p, name, w = 25.9, h = 12) ggsave(file.path(out, name), p, width = w, height = h,
+                                                   units = "cm", dpi = 300, bg = "transparent")
 
 # ---- A. 原始資料 -----------------------------------------------------------
 pA <- ggplot(songs, aes(danceability, popularity)) +
@@ -35,22 +40,23 @@ m_full <- lm(popularity ~ dance10 + energy + valence + loudness + tempo + durati
 m_artist <- feols(popularity ~ dance10 | artists + track_genre, data = songs,
                   cluster = ~artists, notes = FALSE)
 ladder <- tibble(
-  comparison = c("All songs", "Same genre", "Same genre +\nall audio features", "Same artist\n(and genre)"),
+  comparison = c("All\nsongs", "Same\ngenre", "+ all audio\nfeatures", "Same\nartist"),
   estimate = c(coef(m1)[["dance10"]], coef(m2)[["dance10"]], coef(m_full)[["dance10"]],
                coef(m_artist)[["dance10"]]),
   se = c(se2(m1), se2(m2), se2(m_full), se(m_artist)[["dance10"]])
 ) |>
-  mutate(comparison = fct_inorder(comparison), headline = comparison == "Same genre")
+  mutate(comparison = fct_inorder(comparison), headline = comparison == "Same\ngenre")
 pB <- ggplot(ladder, aes(comparison, estimate, fill = headline)) +
   geom_col(width = 0.6, show.legend = FALSE) +
   geom_errorbar(aes(ymin = estimate - 1.96 * se, ymax = estimate + 1.96 * se), width = 0.15) +
-  geom_text(aes(label = sprintf("%.2f", estimate), y = estimate + 1.96 * se + 0.07),
-            size = 9, fontface = "bold") +
+  geom_text(aes(label = sprintf("%.2f", estimate), y = estimate + 1.96 * se + 0.12),
+            size = 11, fontface = "bold", colour = "#1F2A44") +
   scale_fill_manual(values = c(`TRUE` = "#d7301f", `FALSE` = "grey60")) +
   labs(x = NULL, y = "Popularity points\nper +0.1 danceability",
-       caption = "Bars = OLS estimates with 95% CI (HC2; clustered by artist for the last bar).") +
-  theme(panel.grid.major.x = element_blank())
-save(pB, "B_estimates.png", w = 13, h = 5.2)
+       caption = "Bars = OLS estimates; lines = 95% CI") +
+  scale_y_continuous(limits = c(0, 1.35), breaks = c(0, 0.5, 1)) +
+  theme(panel.grid.major = element_blank(), axis.line.x = element_line(colour = "grey50"))
+save(pB, "B_estimates.png", h = 12)
 
 # ---- C. 趨緩：分組點 + 平方項曲線 -------------------------------------------
 quad_terms <- c("dance10", "I(dance10^2)")
@@ -76,11 +82,10 @@ pC <- ggplot(curve_df, aes(danceability, fit)) +
   geom_line(colour = "red", linewidth = 1.8) +
   geom_pointrange(data = bin_df, aes(ymin = fit - 1.96 * se, ymax = fit + 1.96 * se),
                   size = 0.9, linewidth = 1.2) +
-  annotate("text", x = 0.02, y = 36.7, hjust = 0, label = "Rises up to ~0.5-0.6,\nthen levels off", size = 7.5) +
   scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
   labs(x = "Danceability (0-1)", y = "Popularity\n(adjusted for genre)",
-       caption = "Points = groups of songs; red line = quadratic model; 95% CI. Y-axis zoomed in.")
-save(pC, "C_levels_off.png", w = 10, h = 4.6)
+       caption = "Dots = groups of songs; red = quadratic model; 95% CI; y-axis zoomed in")
+save(pC, "C_levels_off.png", h = 11.8)
 
 # ---- D. 各曲風斜率 ----------------------------------------------------------
 genre_slopes <- songs |>
@@ -97,14 +102,17 @@ pD <- ggplot(genre_slopes, aes(rank, estimate, colour = sign)) +
   geom_hline(yintercept = 0, colour = "grey40") +
   geom_pointrange(aes(ymin = ci_low, ymax = ci_high), size = 0.3, linewidth = 0.7) +
   ggrepel::geom_label_repel(data = filter(genre_slopes, track_genre %in% show_labels),
-                            aes(label = track_genre), colour = "black", size = 7,
-                            min.segment.length = 0, box.padding = 0.8, max.overlaps = Inf, seed = 13) +
+                            aes(label = track_genre), colour = "black", size = 8,
+                            fill = "white", min.segment.length = 0, segment.size = 0.8,
+                            nudge_y = ifelse(filter(genre_slopes, track_genre %in% show_labels)$track_genre %in%
+                                               c("pop", "dance"), 4.5, -4),
+                            max.overlaps = Inf, seed = 13) +
   scale_colour_manual(values = c("Positive (29)" = "#1b7837", "Negative (17)" = "#c51b7d",
                                  "Unclear (67)" = "grey65")) +
-  labs(x = "Genres, ordered by slope", y = "Popularity points\nper +0.1 danceability", colour = NULL,
-       caption = "One regression per genre; 95% CI (HC2).") +
-  theme(legend.position = "top", axis.text.x = element_blank(),
+  labs(x = NULL, y = "Popularity points\nper +0.1 danceability", colour = NULL,
+       caption = "Each line = one genre (95% CI), ordered from lowest to highest slope") +
+  theme(legend.position = "top", legend.text = element_text(size = 22), axis.text.x = element_blank(),
         panel.grid.major.x = element_blank(), panel.grid.minor.x = element_blank())
-save(pD, "D_genre_slopes.png", w = 10, h = 4.6)
+save(pD, "D_genre_slopes.png", h = 11.8)
 
 message("Saved poster figures to ", out)
