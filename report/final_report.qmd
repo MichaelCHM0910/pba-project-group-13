@@ -817,4 +817,4 @@ The commit history on GitHub shows who wrote each part.
 
 **How we checked it.** Every number in this report is computed by the code in
 our repository. We re-ran the code ourselves and compared the numbers in the
-text with the output. The original AI conversations are available on request.
+text with the output.
