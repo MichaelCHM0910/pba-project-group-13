@@ -24,7 +24,7 @@ popularity on Spotify, and does the association hold among songs of the same gen
 | Showcase poster (A1) | [PDF](presentation/Group13_Poster_A1_EN_detailed.pdf) · [PPTX](presentation/Group13_Poster_A1_EN_detailed.pptx) |
 | Demo video (2:05) | [watch on the website](https://michaelchm0910.github.io/pba-project-group-13/#demo) · [MP4](presentation/Group13_demo_video.mp4) |
 | Live demo code | [`presentation/live_demo.R`](presentation/live_demo.R) |
-| Interactive app | [`app/app.R`](app/app.R): run `shiny::runApp("app")` |
+| Interactive app | [open in the browser](https://michaelchm0910.github.io/pba-project-group-13/app-online/) (no R needed, about 40 seconds to open) · [`app/app.R`](app/app.R): run `shiny::runApp("app")` |
 
 ## Key Findings
 
@@ -50,6 +50,8 @@ analysis/05_audio_controls.R       danceability with all audio features in the d
 analysis/06_followups.R            slope in each genre (Figure 5), within-artist comparison, HC1/HC2/HC3
 figures/                           saved figures (PNG)
 app/app.R                          interactive Shiny app for the showcase (explore any genre)
+app/build_online.R                 builds the online version of the app (Shinylive) -> app-online/
+app-online/                        online version of the app (generated, do not edit by hand)
 presentation/                      showcase: A1 poster (PDF, PPTX), demo video and live demo script
 presentation/make_poster_figures.R large-text figures for the poster -> presentation/poster_figures/
 proposal/                          Milestone 2 proposal (English) and team plan (English/Chinese)
