@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Does danceability make a song popular? | PBA Group 13</title>
+<meta name="description" content="PBA Fall 2026 final project, Group 13: danceability and popularity in 81,344 Spotify songs.">
+<style>
+:root{--navy:#1c2843;--red:#d9301f;--line:#dfe3ea;--soft:#f4f6fa;--mute:#56607a}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 "Segoe UI",system-ui,-apple-system,"Microsoft JhengHei",sans-serif;color:var(--navy);background:#fff}
+a{color:#b3261a}
+a:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+.in{max-width:1040px;margin:0 auto;padding:0 24px}
+header{background:var(--navy);color:#fff;padding:56px 0 48px}
+header p{margin:0;color:#c9d1e2}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.15;margin:10px 0 18px;text-wrap:balance}
+header .answer{font-size:21px;color:#fff;max-width:44em}
+nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+nav a{padding:10px 18px;border-radius:8px;background:#fff;color:var(--navy);font-weight:600;text-decoration:none}
+nav a:first-child{background:var(--red);color:#fff}
+nav a:hover{text-decoration:underline}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+h2{font-size:26px;margin:0 0 16px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:32px;align-items:start}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+td:last-child,th:last-child{text-align:right;white-space:nowrap}
+tr.main td{font-weight:700;color:#b3261a}
+video,img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:15px;background:var(--soft);padding:2px 6px;border-radius:4px}
+.note{color:var(--mute);font-size:15px}
+figure{margin:0}figcaption{margin-top:10px}
+ul,ol{padding-left:22px;margin:0}li{margin:7px 0}
+footer{padding:28px 0 48px;color:var(--mute);font-size:15px}
+</style>
+</head>
+<body>
+<header><div class="in">
+<p>Programming for Business Analytics, Fall 2026 · Group 13</p>
+<h1>Does danceability make a song popular?</h1>
+<p class="answer">Only a little. In 81,344 Spotify songs, a song that is 0.1 more danceable is 1.05 points more popular (0&ndash;100 scale). Among songs of the same genre, the gap is only 0.33 points.</p>
+<nav aria-label="Project files">
+<a href="report/final_report.pdf">Final report (PDF)</a>
+<a href="report/final_report.html">Web version</a>
+<a href="presentation/Group13_Poster_A1_EN_detailed.pdf">Poster</a>
+<a href="#demo">Demo video</a>
+<a href="https://github.com/MichaelCHM0910/pba-project-group-13">Code on GitHub</a>
+</nav>
+</div></header>
+<main>
+<section><div class="in two">
+<div>
+<h2>Most of the raw gap is genre</h2>
+<table>
+<thead><tr><th scope="col">Songs compared</th><th scope="col">Points per +0.1</th></tr></thead>
+<tbody>
+<tr><td>All songs</td><td>+1.05</td></tr>
+<tr class="main"><td>Within the same genre</td><td>+0.33</td></tr>
+<tr><td>Within the same genre and artist</td><td>+0.35</td></tr>
+<tr><td>Same genre, all audio features controlled</td><td>+0.31</td></tr>
+</tbody>
+</table>
+<p class="note">These are associations, not causal effects. Danceability alone explains under 1% of popularity; adding genre raises that to about 40%.</p>
+</div>
+<figure>
+<img src="presentation/poster_figures/D_genre_slopes.png" alt="Danceability slope in each of the 113 genres, ordered from most negative to most positive">
+<figcaption class="note">The slope also differs by genre: clearly positive in 29 genres (classical +3.19), clearly negative in 17 (hip-hop &minus;2.42), unclear in 67.</figcaption>
+</figure>
+</div></section>
+<section id="demo"><div class="in">
+<h2>Demo: the code and the app</h2>
+<video controls preload="metadata" src="presentation/Group13_demo_video.mp4"></video>
+<p class="note">2 minutes, no sound, captions in English and Chinese. A: removing duplicate songs. B: comparing songs within a genre. C: the interactive app.</p>
+</div></section>
+<section><div class="in two">
+<div>
+<h2>Run it yourself</h2>
+<ol>
+<li>Clone the repository and open <code>pba-project-group-13.Rproj</code> in RStudio.</li>
+<li>Render <code>report/final_report.qmd</code> to rebuild every number, table and figure.</li>
+<li>Run <code>shiny::runApp("app")</code> to open the app.</li>
+</ol>
+<p class="note">The cleaned data is already in the repository.</p>
+</div>
+<div>
+<h2>Team</h2>
+<ul>
+<li>張宏敏 (leader)</li><li>陳禹之</li><li>卓妤薪</li><li>黃湘琴</li><li>薛函書</li>
+</ul>
+</div>
+</div></section>
+</main>
+<footer><div class="in">Data: <a href="https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset">Spotify Tracks Dataset</a> by Maharshi Pandya. Our use of AI tools is described in the appendix of the report.</div></footer>
+</body>
+</html>

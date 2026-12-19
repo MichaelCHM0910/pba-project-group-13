@@ -15,7 +15,16 @@ PBA Fall 2026 Final Project - **Group 13**
 **What makes a song popular?** Is a song's danceability associated with its
 popularity on Spotify, and does the association hold among songs of the same genre?
 
-**Final report:** [`report/final_report.pdf`](report/final_report.pdf) · [web version](https://michaelchm0910.github.io/pba-project-group-13/report/final_report.html) (source: `report/final_report.qmd`).
+## Start Here
+
+| What | Where |
+|---|---|
+| Project website | [michaelchm0910.github.io/pba-project-group-13](https://michaelchm0910.github.io/pba-project-group-13/) |
+| Final report | [PDF](report/final_report.pdf) · [web version](https://michaelchm0910.github.io/pba-project-group-13/report/final_report.html) · [source](report/final_report.qmd) |
+| Showcase poster (A1) | [PDF](presentation/Group13_Poster_A1_EN_detailed.pdf) · [PPTX](presentation/Group13_Poster_A1_EN_detailed.pptx) |
+| Demo video (2:05) | [watch on the website](https://michaelchm0910.github.io/pba-project-group-13/#demo) · [MP4](presentation/Group13_demo_video.mp4) |
+| Live demo code | [`presentation/live_demo.R`](presentation/live_demo.R) |
+| Interactive app | [`app/app.R`](app/app.R): run `shiny::runApp("app")` |
 
 ## Key Findings
 
@@ -41,28 +50,28 @@ analysis/05_audio_controls.R       danceability with all audio features in the d
 analysis/06_followups.R            slope in each genre (Figure 5), within-artist comparison, HC1/HC2/HC3
 figures/                           saved figures (PNG)
 app/app.R                          interactive Shiny app for the showcase (explore any genre)
-presentation/                      A1 poster (PDF, PPTX), live demo script, demo video (MP4, 2:05) and poster figures for the showcase
+presentation/                      showcase: A1 poster (PDF, PPTX), demo video and live demo script
+presentation/make_poster_figures.R large-text figures for the poster -> presentation/poster_figures/
 proposal/                          Milestone 2 proposal (English) and team plan (English/Chinese)
+index.html                         project website (GitHub Pages)
 ```
 
-To reproduce: open the project in RStudio, run `R/01_get_data.R` (or skip it:
-the cleaned file is already in `data/`), then render `report/final_report.qmd`
-(about 3-4 minutes, mostly the bootstrap). The scripts in `analysis/` can be run
-on their own.
-Packages: `tidyverse`, `here`, `sandwich`, `fixest`, `ggrepel`, `knitr`
-(plus `modelsummary` for `analysis/03_milestone4_analysis.R` and `shiny`, `bslib` for `app/`).
+## Reproduce the Results
 
-To open the app: `shiny::runApp("app")` in the RStudio console.
+1. Install the packages (once):
 
-## How to Contribute (for team members)
+   ```r
+   install.packages(c("tidyverse", "here", "sandwich", "fixest", "ggrepel", "knitr",
+                      "modelsummary", "shiny", "bslib"))
+   ```
 
-1. Accept the collaborator invitation sent to your GitHub email.
-2. In RStudio: **File > New Project > Version Control > Git**, paste
-   `https://github.com/MichaelCHM0910/pba-project-group-13.git`,
-   choose a folder that is **not** synced (e.g. `C:\projects`), and click **Create Project**.
-3. Open `README.md` and add your name under **Team Members**.
-4. In the **Git** tab: check `README.md` → **Commit** → message such as `Add my name to README` → **Commit**.
-5. Click **Pull** (blue down arrow) first, then **Push** (green up arrow).
+2. Open `pba-project-group-13.Rproj` in RStudio. The cleaned data is already in `data/`.
+   To rebuild it from the raw file, run `R/01_get_data.R` (needs internet).
+3. Render `report/final_report.qmd`. PDF and HTML together take about 5-6 minutes,
+   mostly the bootstrap. The PDF needs LaTeX (XeLaTeX) and the Microsoft JhengHei font;
+   without them, run `quarto render report/final_report.qmd --to html`.
+
+The scripts in `analysis/` can be run on their own, and `shiny::runApp("app")` opens the app.
 
 ## Data
 
@@ -87,3 +96,13 @@ combine the milestones into the final report. It also wrote part of the code
 drafted the proposal and the final report from our direction and results. The
 team checked and revised the text. All numbers are computed by the code in this
 repository. See the appendix of the final report.
+
+## How to Contribute (for team members)
+
+1. Accept the collaborator invitation sent to your GitHub email.
+2. In RStudio: **File > New Project > Version Control > Git**, paste
+   `https://github.com/MichaelCHM0910/pba-project-group-13.git`,
+   choose a folder that is **not** synced (e.g. `C:\projects`), and click **Create Project**.
+3. Click **Pull** (blue down arrow) before you start working.
+4. After editing, in the **Git** tab: check the changed files → **Commit** → write a short message → **Commit**.
+5. **Pull** again, then **Push** (green up arrow).
