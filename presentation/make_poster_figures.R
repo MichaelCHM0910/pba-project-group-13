@@ -1,6 +1,6 @@
-# Group 13 - 海報用的大字版圖（存到 presentation/poster_figures/）
-# 和報告的圖是同一套計算，只是字放大；尺寸就是 A1 直式海報上的實際大小（半欄寬 25.9 cm），
-# 所以圖裡的字級 = 印出來的字級。背景透明，圖內不放標題（海報上的區塊標題就是圖的重點）。
+# Group 13 - Large-text figures for the poster (saved to presentation/poster_figures/)
+# Same calculations as the report with larger text; sizes are the real sizes on the A1 portrait poster (half column = 25.9 cm),
+# so font sizes here = printed font sizes. Transparent background, no titles (the poster block title states the point).
 library(tidyverse)
 library(here)
 library(sandwich)
@@ -22,7 +22,7 @@ se2 <- function(m, v = "dance10") sqrt(diag(vcovHC(m, type = "HC2")))[v]
 save <- function(p, name, w = 25.9, h = 12) ggsave(file.path(out, name), p, width = w, height = h,
                                                    units = "cm", dpi = 300, bg = "transparent")
 
-# ---- A. 原始資料 -----------------------------------------------------------
+# ---- A. Raw data -----------------------------------------------------------
 pA <- ggplot(songs, aes(danceability, popularity)) +
   geom_point(alpha = 0.04, size = 0.7) +
   geom_smooth(method = "gam", formula = y ~ s(x, bs = "cs"), colour = "red", linewidth = 2) +
@@ -30,7 +30,7 @@ pA <- ggplot(songs, aes(danceability, popularity)) +
        caption = "One point per song. Red line = smooth trend.")
 save(pA, "A_overall.png")
 
-# ---- B. 係數「階梯」：控制越多，數字剩多少 -----------------------------------
+# ---- B. Coefficient "ladder": how much is left as controls are added -------
 m1 <- lm(popularity ~ dance10, data = songs)
 m2 <- lm(popularity ~ dance10 + factor(track_genre), data = songs)
 m_full <- lm(popularity ~ dance10 + energy + valence + loudness + tempo + duration_min +
@@ -58,7 +58,7 @@ pB <- ggplot(ladder, aes(comparison, estimate, fill = headline)) +
   theme(panel.grid.major = element_blank(), axis.line.x = element_line(colour = "grey50"))
 save(pB, "B_estimates.png", h = 12)
 
-# ---- C. 趨緩：分組點 + 平方項曲線 -------------------------------------------
+# ---- C. Levelling off: binned points + squared-term curve ------------------
 quad_terms <- c("dance10", "I(dance10^2)")
 m_quad <- lm(popularity ~ dance10 + I(dance10^2) + factor(track_genre), data = songs)
 songs <- songs |> mutate(dance_bin = cut(danceability, breaks = c(0, seq(0.2, 1, by = 0.1)),
@@ -87,7 +87,7 @@ pC <- ggplot(curve_df, aes(danceability, fit)) +
        caption = "Dots = groups of songs; red = quadratic model; 95% CI; y-axis zoomed in")
 save(pC, "C_levels_off.png", h = 11.8)
 
-# ---- D. 各曲風斜率 ----------------------------------------------------------
+# ---- D. Slope in each genre ------------------------------------------------
 genre_slopes <- songs |>
   group_by(track_genre) |>
   group_modify(~ { m <- lm(popularity ~ dance10, data = .x)

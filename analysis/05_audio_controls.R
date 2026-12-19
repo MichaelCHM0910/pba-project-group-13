@@ -1,29 +1,29 @@
-# Group 13 - 控制其他音樂特徵後，舞感和熱門度的關係
+# Group 13 - Danceability and popularity after controlling for other audio features
 library(tidyverse)
 library(here)
-library(sandwich)   # robust 標準誤（HC1），和 Milestone 4 一致
+library(sandwich)   # robust SEs (HC1), same as Milestone 4
 
 songs <- read_csv(here("data", "spotify_tracks_clean.csv"), show_col_types = FALSE) |>
-  mutate(dance10 = danceability * 10)   # 係數 = 舞感 +0.1 時熱門度變幾分
+  mutate(dance10 = danceability * 10)   # coefficient = popularity points per +0.1 danceability
 
-# robust 標準誤：從模型 m 取出變數 v 的標準誤
+# Robust SE of variable v from model m
 robust_se <- function(m, v) sqrt(diag(vcovHC(m, type = "HC1")))[v]
 
-# 1. 三個模型：控制變數越加越多
-# (a) 只控制曲風（= Milestone 4 的模型 2）
+# 1. Three models, adding more controls each time
+# (a) genre only (= model 2 in Milestone 4)
 m_base <- lm(popularity ~ dance10 + factor(track_genre), data = songs)
 
-# (b) 再加六個特徵
+# (b) add six features
 m_six <- lm(popularity ~ dance10 + energy + valence + loudness + tempo +
               duration_min + explicit + factor(track_genre), data = songs)
 
-# (c) 加上資料裡其餘所有特徵（key、mode、time_signature 是類別，用 factor）
+# (c) add all remaining features in the data (key, mode, time_signature are categories, so use factor)
 m_full <- lm(popularity ~ dance10 + energy + valence + loudness + tempo +
                duration_min + explicit + speechiness + acousticness +
                instrumentalness + liveness + factor(key) + factor(mode) +
                factor(time_signature) + factor(track_genre), data = songs)
 
-# 比較：加了其他特徵後，舞感的係數有沒有變？
+# Compare: does the danceability coefficient change after adding the other features?
 models <- list("genre only" = m_base, "+ six features" = m_six,
                "+ all features" = m_full)
 comparison <- tibble(
@@ -35,17 +35,17 @@ comparison <- tibble(
   mutate(ci_low = dance10 - 1.96 * se, ci_high = dance10 + 1.96 * se)
 comparison
 
-# 對照：完全不放曲風，只用音樂特徵，能解釋多少？
+# For comparison: no genre, audio features only. How much do they explain?
 m_audio_only <- update(m_full, . ~ . - factor(track_genre))
 summary(m_audio_only)$r.squared
 
-# 2. 檢查：danceability 和 tempo 同時是 0 的歌（多半是 sleep 類，像是測不到）
+# 2. Check: songs where danceability and tempo are both 0 (mostly the sleep genre, probably not measured)
 songs |> filter(danceability == 0, tempo == 0) |> count(track_genre, sort = TRUE)
 m_full_no0 <- update(m_full, data = filter(songs, tempo > 0))
 c(estimate = unname(coef(m_full_no0)["dance10"]),
   se = unname(robust_se(m_full_no0, "dance10")))
 
-# 3. 把連續變數標準化（單位 = 1 個標準差），係數才能互相比較
+# 3. Standardize the continuous variables (unit = 1 SD) so the coefficients can be compared
 features <- c("danceability", "energy", "valence", "loudness", "tempo",
               "duration_min", "speechiness", "acousticness",
               "instrumentalness", "liveness")
@@ -65,11 +65,11 @@ associations <- tibble(feature  = terms,
   arrange(desc(abs(estimate)))
 associations
 
-# energy 和 loudness 高度相關，所以兩個係數要小心解讀
+# energy and loudness are highly correlated, so read these two coefficients with care
 cor(songs$energy, songs$loudness)
-coef(update(m_z, . ~ . - loudness))["energy"]   # 拿掉 loudness 後的 energy
+coef(update(m_z, . ~ . - loudness))["energy"]   # energy after dropping loudness
 
-# 4. 圖：explicit 是「有 / 無」，單位和其他特徵不同，所以放在另一格
+# 4. Figure: explicit is yes/no, a different unit from the other features, so it gets its own panel
 labels <- c(danceability = "Danceability", energy = "Energy",
             valence = "Valence (happy vs. sad)", loudness = "Loudness",
             tempo = "Tempo", duration_min = "Song length",
@@ -119,5 +119,3 @@ ggsave(here("figures", "fig4_feature_effects.png"), fig4, width = 7, height = 4.
 #     energy coefficient shrinks from -0.99 to -0.42, so read the two with care.
 # (5) The 145 songs with danceability and tempo both 0 (126 of them "sleep") do
 #     not matter here: without them the danceability coefficient is still 0.31.
-# 中文：控制資料裡所有音樂特徵後，舞感的正向關聯仍在，大小也差不多（0.33 → 0.31）。
-#       這些特徵加起來只多解釋約 0.6 個百分點，曲風能解釋的多得多。

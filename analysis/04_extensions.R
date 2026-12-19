@@ -1,13 +1,13 @@
-# Group 13 - 延伸分析：舞感的平方項、舞感 × 曲風交互作用
+# Group 13 - Extensions: squared danceability term, danceability x genre interaction
 library(tidyverse)
 library(here)
-library(sandwich)   # robust 標準誤（HC1），和 Milestone 4 一致
+library(sandwich)   # robust SEs (HC1), same as Milestone 4
 
 songs <- read_csv(here("data", "spotify_tracks_clean.csv"), show_col_types = FALSE) |>
-  mutate(dance10 = danceability * 10)   # 係數 = 舞感 +0.1 時熱門度變幾分
-songs_nz <- songs |> filter(popularity > 0)   # 穩健性檢查用：去掉熱門度 0 的歌
+  mutate(dance10 = danceability * 10)   # coefficient = popularity points per +0.1 danceability
+songs_nz <- songs |> filter(popularity > 0)   # for the robustness check: drop songs with popularity 0
 
-# 係數表：估計值、robust 標準誤、t 值（只列出 vars 這幾個變數）
+# Coefficient table: estimate, robust SE and t value (only the variables in vars)
 robust_table <- function(m, vars) {
   se <- sqrt(diag(vcovHC(m, type = "HC1")))[vars]
   tibble(term = vars, estimate = unname(coef(m)[vars]), se = unname(se)) |>
@@ -15,16 +15,16 @@ robust_table <- function(m, vars) {
            ci_low = estimate - 1.96 * se, ci_high = estimate + 1.96 * se)
 }
 
-# 1. 平方項：關係是直線還是彎的？
+# 1. Squared term: is the relationship a straight line or a curve?
 quad_terms <- c("dance10", "I(dance10^2)")
 m_quad    <- lm(popularity ~ dance10 + I(dance10^2) + factor(track_genre), data = songs)
 m_quad_nz <- update(m_quad, data = songs_nz)
 robust_table(m_quad, quad_terms)
 robust_table(m_quad_nz, quad_terms)
 
-# 2. 高舞感的歌，熱門度真的會下降嗎？
-# 平方項顯著只代表線是彎的，不代表後段下降，所以直接檢查後段：
-# (a) 只用舞感 0.7 以上的歌，重跑「舞感 + 曲風」，看斜率是不是負的
+# 2. Does popularity really fall for very danceable songs?
+# A significant squared term only says the line is curved, not that it falls, so check the upper end:
+# (a) use only songs with danceability above 0.7, rerun danceability + genre: is the slope negative?
 m_high    <- lm(popularity ~ dance10 + factor(track_genre),
                 data = filter(songs, danceability >= 0.7))
 m_high_nz <- lm(popularity ~ dance10 + factor(track_genre),
@@ -32,18 +32,18 @@ m_high_nz <- lm(popularity ~ dance10 + factor(track_genre),
 robust_table(m_high, "dance10")
 robust_table(m_high_nz, "dance10")
 
-# (b) 把舞感分組，不假設任何形狀，看每組的熱門度（控制曲風）
+# (b) put danceability into bins (no shape assumed) and compare popularity, controlling for genre
 songs <- songs |>
   mutate(dance_bin = cut(danceability, breaks = c(0, seq(0.2, 1, by = 0.1)),
                          include.lowest = TRUE))
 m_bin <- lm(popularity ~ dance_bin + factor(track_genre), data = songs)
 
-# 3. 交互作用：各曲風的斜率是否不同
+# 3. Interaction: does the slope differ by genre?
 m2    <- lm(popularity ~ dance10 + factor(track_genre), data = songs)
 m_int <- lm(popularity ~ dance10 * factor(track_genre), data = songs)
-anova(m2, m_int)   # p 值很小 → 斜率確實因曲風而異
+anova(m2, m_int)   # small p-value -> the slope does differ by genre
 
-# 每個曲風各自的斜率
+# The slope in each genre
 genre_slopes <- songs |>
   group_by(track_genre) |>
   group_modify(~ robust_table(lm(popularity ~ dance10, data = .x), "dance10")) |>
@@ -54,8 +54,8 @@ genre_slopes |>
   summarise(positive = sum(ci_low > 0), negative = sum(ci_high < 0),
             unclear = sum(ci_low <= 0 & ci_high >= 0))
 
-# 4. 圖：控制曲風後的熱門度（曲線 = 平方項模型，點 = 分組，都附 95% CI）
-# 曲線和點都以「全部歌的平均熱門度」為基準，所以可以畫在同一張圖上比較
+# 4. Figure: popularity after controlling for genre (curve = squared-term model, points = bins, 95% CI)
+# Curve and points are both centred on the average popularity of all songs, so they can share one plot
 mean_pop <- mean(songs$popularity)
 
 grid  <- seq(min(songs$danceability[songs$danceability > 0]),
@@ -68,7 +68,7 @@ curve_df <- tibble(danceability = grid,
                    se  = sqrt(rowSums((X %*% V) * X)))
 
 bin_terms <- paste0("dance_bin", levels(songs$dance_bin)[-1])
-share     <- as.numeric(prop.table(table(songs$dance_bin)))   # 每組占多少歌
+share     <- as.numeric(prop.table(table(songs$dance_bin)))   # share of songs in each bin
 L         <- (diag(length(share)) - rep(1, length(share)) %o% share)[, -1]
 V_bin     <- vcovHC(m_bin, type = "HC1")[bin_terms, bin_terms]
 bin_df <- songs |>
@@ -109,6 +109,4 @@ ggsave(here("figures", "fig3_danceability_curve.png"), fig3, width = 7, height =
 #     clearly positive in 29 genres (e.g. classical, +3.19), clearly negative
 #     in 17 (e.g. hip-hop, -2.42) and unclear in 67 (e.g. rock and dance).
 #     The gain in fit is small: R-squared goes from 0.396 to 0.405.
-# 中文：控制曲風後，熱門度隨舞感上升，約 0.5-0.6 之後趨於平緩，沒有明顯下降。
-#       不同曲風的斜率顯著不同，但多解釋的部分不大。
-# 註：第 2 節的 HC1 警告是因為有些曲風只有一首舞感 0.7 以上的歌，不影響舞感的係數。
+# Note: the HC1 warning in section 2 appears because some genres have only one song above 0.7; it does not affect the danceability coefficient.

@@ -1,22 +1,22 @@
-# Group 13 - 互動 app（期末 showcase 用）
-# 開啟方式：在 RStudio console 輸入 shiny::runApp("app")
-# 功能：選一個曲風 → 看該曲風的散佈圖、舞感斜率（含 95% CI）、
-#       它在 113 個曲風裡排第幾，以及該曲風最紅的歌。
+# Group 13 - Interactive app for the showcase
+# To open: type shiny::runApp("app") in the RStudio console
+# Pick a genre -> see its scatter plot, its danceability slope (with 95% CI),
+#       where it ranks among the 113 genres, and its most popular songs.
 library(shiny)
 library(bslib)
 library(tidyverse)
 library(sandwich)
 
-# ---- 資料（app 啟動時跑一次）------------------------------------------------
+# ---- Data (runs once when the app starts) ------------------------------------
 data_path <- if (file.exists("../data/spotify_tracks_clean.csv")) {
-  "../data/spotify_tracks_clean.csv"          # 從 app/ 資料夾執行
+  "../data/spotify_tracks_clean.csv"          # when run from the app/ folder
 } else {
-  "data/spotify_tracks_clean.csv"             # 從專案根目錄執行
+  "data/spotify_tracks_clean.csv"             # when run from the project root
 }
 songs <- read_csv(data_path, show_col_types = FALSE) |>
   mutate(dance10 = danceability * 10)
 
-# 每個曲風的斜率（舞感 +0.1 → 熱門度變幾分），HC2 robust SE
+# Slope in each genre (popularity points per +0.1 danceability), HC2 robust SE
 slope_of <- function(d) {
   m  <- lm(popularity ~ dance10, data = d)
   se <- sqrt(vcovHC(m, type = "HC2")["dance10", "dance10"])
@@ -34,7 +34,7 @@ genre_slopes <- songs |>
 overall_within <- coef(lm(popularity ~ dance10 + factor(track_genre), data = songs))[["dance10"]]
 genres <- sort(unique(songs$track_genre))
 
-# ---- 介面 -------------------------------------------------------------------
+# ---- Interface ---------------------------------------------------------------
 ui <- page_sidebar(
   title = "Does danceability make a song popular? Explore by genre",
   theme = bs_theme(bootswatch = "flatly", base_font_size = "1.05rem"),
@@ -62,7 +62,7 @@ ui <- page_sidebar(
   card(card_header("Most popular songs in this genre"), tableOutput("top"))
 )
 
-# ---- 計算 -------------------------------------------------------------------
+# ---- Calculations ------------------------------------------------------------
 server <- function(input, output, session) {
   selected <- reactive({
     d <- if (input$genre == "All genres") songs else filter(songs, track_genre == input$genre)
