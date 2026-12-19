@@ -50,4 +50,7 @@ tracks <- tracks_unique |>
 message("Unique songs: ", nrow(tracks))  # unique songs after removing duplicate versions
 
 # 3. Save the cleaned file -----------------------------------------------------
+# Stop if the data changed since the analysis was written
+stopifnot(nrow(tracks_raw) == 114000,
+          nrow(tracks) == 81344)
 write_csv(tracks, here("data", "spotify_tracks_clean.csv"))
