@@ -41,7 +41,7 @@ analysis/05_audio_controls.R       danceability with all audio features in the d
 analysis/06_followups.R            slope in each genre (Figure 5), within-artist comparison, HC1/HC2/HC3
 figures/                           saved figures (PNG)
 app/app.R                          interactive Shiny app for the showcase (explore any genre)
-presentation/                      A1 poster (PDF, PPTX), live demo script and poster figures for the showcase
+presentation/                      A1 poster (PDF, PPTX), live demo script, demo video (MP4, 2:05) and poster figures for the showcase
 proposal/                          Milestone 2 proposal (English) and team plan (English/Chinese)
 ```
 
