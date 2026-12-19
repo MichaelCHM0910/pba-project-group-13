@@ -2849,9 +2849,22 @@ Figure 5: Residuals against fitted values for the headline model (within genre,
 </section>
 <section id="appendix-use-of-ai-tools" class="level1 unnumbered">
 <h1 class="unnumbered">Appendix: Use of AI Tools</h1>
-<p>Following the course policy, we disclose how we used AI. We used Claude (Anthropic) as a coding and writing assistant.</p>
-<p><strong>What the team decided.</strong> The team chose the research question, the hypotheses and the dataset, decided which analyses to run and which results to report, and wrote first versions of several parts (for example, the Milestone 3 figures, the first Milestone 4 analysis and the extension models; see the commit authors on GitHub). We reviewed every AI suggestion and decided whether to use it.</p>
-<p><strong>What the AI did, at our request.</strong> It wrote and debugged R code for the data cleaning, the regressions, the robust standard errors, the bootstrap intervals and the figures. It proposed some robustness checks (for example, HC2 standard errors and the comparison within the same artist), which we ran and kept only when they answered a question we had. It also drafted parts of the text, which we checked and revised.</p>
+<p>Following the course policy, we disclose how we used AI. We used Claude (Anthropic) as an assistant to comment on and improve our work, to debug our R code, and to help us put this report together.</p>
+<p><strong>What the team did.</strong></p>
+<ul>
+<li><em>Direction.</em> We chose the topic, agreed on the dataset, the research question and the hypotheses, and decided which analyses to run and which results to report. We reviewed every AI suggestion and decided whether to use it.</li>
+<li><em>Milestone 2 (proposal).</em> We set the topic, discussed the direction as a team, and asked AI to draft the proposal from it. We reviewed the draft and asked for changes.</li>
+<li><em>Milestone 3 (figures).</em> We wrote the first version of the two figures and the write-up.</li>
+<li><em>Milestone 4 (first analysis).</em> We wrote the first version of the regression analysis and the write-up.</li>
+<li><em>Milestone 5 (final report).</em> We wrote the first version of the follow-up models: the quadratic model, the model in which the slope differs by genre, and the models with audio-feature controls. We also added the download fix and the row-count checks to the data script, and gave feedback on each draft of this report.</li>
+</ul>
+<p>The commit history on GitHub shows who wrote each part.</p>
+<p><strong>How we used AI.</strong></p>
+<ul>
+<li><em>Comments on our drafts.</em> After writing a first version, we asked for suggestions on how to revise it and for the reasoning behind a method (for example, why to use HC2 standard errors). AI also suggested some extra checks, such as the comparison within the same artist, and we decided which ones to keep.</li>
+<li><em>R code.</em> We asked questions while writing our code, and AI helped us debug and revise it. It also wrote part of the code, such as the duplicate-removal step, the bootstrap intervals and the follow-up checks in <a href="#tbl-outcomes" class="quarto-xref">Table 4</a>.</li>
+<li><em>This report.</em> AI helped us combine our milestones into one paper. It wrote the first full draft from our milestones and results, and helped with the layout. We checked the text and revised it.</li>
+</ul>
 <p><strong>How we checked it.</strong> Every number in this report is computed by the code in our repository. We re-ran the code ourselves and compared the numbers in the text with the output. The original AI conversations are available on request.</p>
 </section>
 

@@ -778,21 +778,42 @@ tibble(fitted = fitted(m2), resid = res2) |>
 # Appendix: Use of AI Tools {.unnumbered}
 
 Following the course policy, we disclose how we used AI. We used Claude
-(Anthropic) as a coding and writing assistant.
+(Anthropic) as an assistant to comment on and improve our work, to debug our R
+code, and to help us put this report together.
 
-**What the team decided.** The team chose the research question, the
-hypotheses and the dataset, decided which analyses to run and which results to
-report, and wrote first versions of several parts (for example, the Milestone 3
-figures, the first Milestone 4 analysis and the extension models; see the commit
-authors on GitHub). We reviewed every AI suggestion and decided whether to use
-it.
+**What the team did.**
 
-**What the AI did, at our request.** It wrote and debugged R code for the data
-cleaning, the regressions, the robust standard errors, the bootstrap intervals
-and the figures. It proposed some robustness checks (for example, HC2 standard
-errors and the comparison within the same artist), which we ran and kept only
-when they answered a question we had. It also drafted parts of the text, which
-we checked and revised.
+- *Direction.* We chose the topic, agreed on the dataset, the research question
+  and the hypotheses, and decided which analyses to run and which results to
+  report. We reviewed every AI suggestion and decided whether to use it.
+- *Milestone 2 (proposal).* We set the topic, discussed the direction as a
+  team, and asked AI to draft the proposal from it. We reviewed the draft and
+  asked for changes.
+- *Milestone 3 (figures).* We wrote the first version of the two figures and
+  the write-up.
+- *Milestone 4 (first analysis).* We wrote the first version of the regression
+  analysis and the write-up.
+- *Milestone 5 (final report).* We wrote the first version of the follow-up
+  models: the quadratic model, the model in which the slope differs by genre,
+  and the models with audio-feature controls. We also added the download fix and
+  the row-count checks to the data script, and gave feedback on each draft of
+  this report.
+
+The commit history on GitHub shows who wrote each part.
+
+**How we used AI.**
+
+- *Comments on our drafts.* After writing a first version, we asked for
+  suggestions on how to revise it and for the reasoning behind a method (for
+  example, why to use HC2 standard errors). AI also suggested some extra checks,
+  such as the comparison within the same artist, and we decided which ones to
+  keep.
+- *R code.* We asked questions while writing our code, and AI helped us debug
+  and revise it. It also wrote part of the code, such as the duplicate-removal
+  step, the bootstrap intervals and the follow-up checks in @tbl-outcomes.
+- *This report.* AI helped us combine our milestones into one paper. It wrote
+  the first full draft from our milestones and results, and helped with the
+  layout. We checked the text and revised it.
 
 **How we checked it.** Every number in this report is computed by the code in
 our repository. We re-ran the code ourselves and compared the numbers in the

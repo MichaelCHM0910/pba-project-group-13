@@ -76,12 +76,14 @@ are kept out of the repository (`data/raw/` is git-ignored).
 
 ## Use of AI Tools
 
-Following the course policy, we disclose that we used Claude (Anthropic) as a
-coding and writing assistant. The team chose the research question, the
-hypotheses and the data, decided which analyses to run and report, and wrote
-first versions of several parts (see the commit authors). At our request,
-Claude wrote and debugged R code (data cleaning, regressions, bootstrap
-intervals, figures, the Shiny app), proposed some robustness checks, and drafted
-parts of the milestone and final report text, which the team checked and
-revised. All numbers are computed by the code in this repository. See the
-appendix of the final report.
+Following the course policy, we disclose that we used Claude (Anthropic) as an
+assistant. The team chose the topic, agreed on the question, the hypotheses and
+the data, gave the direction for each milestone, decided which analyses to run
+and report, and wrote the first version of the Milestone 3 figures, the
+Milestone 4 analysis and the follow-up models (see the commit authors). We used
+Claude to comment on our drafts, to debug and revise our R code, and to help
+combine the milestones into the final report. It also wrote part of the code
+(duplicate removal, bootstrap intervals, follow-up checks, the Shiny app) and
+drafted the proposal and the final report from our direction and results. The
+team checked and revised the text. All numbers are computed by the code in this
+repository. See the appendix of the final report.
